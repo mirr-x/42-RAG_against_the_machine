@@ -17,6 +17,9 @@ SYSTEM_PROMPT: str = (
     "5. Answer directly and completely. Do not add filler or citations.\n"
 )
 
+MAX_CONTEXT_TOKENS = 8192
+MAX_NEW_TOKENS = 512
+
 
 class LLM:
     """Build prompts for the configured language model."""

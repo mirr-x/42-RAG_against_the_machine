@@ -25,6 +25,11 @@ def _chunk(metadata: CodeChunk | MarkdownChunk) -> Chunk:
     )
 
 
+class _LengthTokenizer:
+    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+        return [0] * len(text)
+
+
 def test_format_chunks_includes_metadata_and_content() -> None:
     chunk = _chunk(
         MarkdownChunk(title="Models", level=2, start_line=4, end_line=6)
@@ -85,6 +90,8 @@ def test_generation_allows_complete_concise_answers() -> None:
     )
 
     class FakeLLM:
+        tokenizer = _LengthTokenizer()
+
         def __init__(self) -> None:
             self.options: dict[str, object] = {}
 
@@ -115,6 +122,42 @@ def test_generation_allows_complete_concise_answers() -> None:
     assert llm.options["max_new_tokens"] >= 64
     assert llm.options["return_full_text"] is False
     assert llm.options["do_sample"] is False
+
+
+def test_generation_drops_lowest_ranked_chunks_to_fit_context(
+    monkeypatch,
+) -> None:
+    from src.generation import generation as generation_module
+
+    class BudgetLLM:
+        tokenizer = _LengthTokenizer()
+
+        def build_qwen_prompt(self, question: str, context: str) -> str:
+            return f"{question}\n{context}"
+
+        def pipeline(self, prompt: str, **kwargs: object) -> list[dict[str, str]]:
+            return [{"generated_text": "Answer"}]
+
+    chunks = [
+        _chunk(MarkdownChunk(title="First", level=1, start_line=1, end_line=1)),
+        _chunk(
+            MarkdownChunk(title="Second", level=1, start_line=2, end_line=2)
+        ).model_copy(update={"file_path": "docs/second.md"}),
+    ]
+    first_context = Generation.format_chunks_for_llm_as_xml(chunks[:1])
+    monkeypatch.setattr(
+        generation_module,
+        "MAX_CONTEXT_TOKENS",
+        len(f"Question\n{first_context}") + 256,
+    )
+
+    result = Generation(BudgetLLM()).generate(
+        "Question",
+        chunks,
+    )
+
+    assert len(result.retrieved_sources) == 1
+    assert result.retrieved_sources[0].file_path == chunks[0].file_path
 
 
 def test_generate_batch_consumes_search_results_and_preserves_question_id(
@@ -161,6 +204,8 @@ def test_generate_batch_consumes_search_results_and_preserves_question_id(
             ]
 
     class FakeLLM:
+        tokenizer = _LengthTokenizer()
+
         def build_qwen_prompt(self, question: str, context: str) -> str:
             return f"{context}\n{question}"
 

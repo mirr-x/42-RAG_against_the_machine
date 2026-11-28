@@ -19,7 +19,11 @@ from src.models import (
     StudentSearchResults,
     StudentSearchResultsAndAnswer,
 )
-from src.generation.llm import LLM
+from src.generation.llm import (
+    LLM,
+    MAX_CONTEXT_TOKENS,
+    MAX_NEW_TOKENS,
+)
 from src.retrieval.retrieval import Retriever
 
 
@@ -82,8 +86,26 @@ class Generation:
         question_id: str | None = None,
     ) -> MinimalAnswer:
         """Generate a structured, source-linked answer for one question."""
-        contexts: str = self.format_chunks_for_llm_as_xml(retrieved_sources)
-        prompt: str = self.llm.build_qwen_prompt(question, contexts)
+        selected_sources = list(retrieved_sources)
+        while True:
+            contexts = self.format_chunks_for_llm_as_xml(selected_sources)
+            prompt = self.llm.build_qwen_prompt(question, contexts)
+            prompt_tokens = self.llm.tokenizer.encode(
+                prompt,
+                add_special_tokens=False,
+            )
+            if (
+                len(prompt_tokens) + MAX_NEW_TOKENS
+                <= MAX_CONTEXT_TOKENS
+            ):
+                break
+            if not selected_sources:
+                raise ValueError(
+                    "The question and system prompt exceed the model's "
+                    "context limit."
+                )
+            selected_sources.pop()
+
         print(
             "Generating the answer on CPU; this may take a few minutes...",
             file=sys.stderr,
@@ -92,7 +114,7 @@ class Generation:
         generated: Any = self.llm.pipeline(
             prompt,
             return_full_text=False,
-            max_new_tokens=256,
+            max_new_tokens=MAX_NEW_TOKENS,
             do_sample=False,
         )
         if (
@@ -119,7 +141,7 @@ class Generation:
                     first_character_index=source.first_character_index,
                     last_character_index=source.last_character_index,
                 )
-                for source in retrieved_sources
+                for source in selected_sources
             ],
             answer=cleaned_answer,
         )

@@ -45,8 +45,15 @@ def _response() -> MinimalAnswer:
     )
 
 
+class _LengthTokenizer:
+    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+        return [0] * len(text)
+
+
 def test_generation_returns_validated_answer_with_sources() -> None:
     class FakeLLM:
+        tokenizer = _LengthTokenizer()
+
         def __init__(self) -> None:
             self.options: dict[str, object] = {}
 

@@ -3,6 +3,7 @@ K := 10
 MAX_CHUNK_SIZE := 2000
 MAX_CONTEXT_LENGTH := 2000
 DATASET_DIR := data/datasets
+VLLM_DIR := data/raw/vllm-0.10.1
 SEARCH_RESULTS_DIR := data/output/search_results/UnansweredQuestions
 ANSWER_RESULTS_DIR := data/output/search_results_and_answer/UnansweredQuestions
 MOULINETTE := $(shell if [ -x moulinette ]; then echo moulinette; elif [ -x moulinette-ubuntu ]; then echo moulinette-ubuntu; else echo moulinette-fedora; fi)
@@ -12,6 +13,7 @@ help:
 	@echo "Available commands:"
 	@echo "  help"
 	@echo "  install"
+	@echo "  prepare-vllm"
 	@echo "  index"
 	@echo "  search"
 	@echo "  run-search_dataset_code"
@@ -50,7 +52,24 @@ prepare-datasets:
 		cp tmp/datasets_public/datasets_public/public/UnansweredQuestions/*.json $(DATASET_DIR)/UnansweredQuestions/; \
 	fi
 
-index:
+prepare-vllm:
+	@set -e; \
+	if [ -d $(VLLM_DIR)/vllm ] && [ -d $(VLLM_DIR)/docs ]; then \
+		echo "vLLM codebase is already prepared"; \
+	else \
+		if [ ! -f tmp/vllm-0.10.1.zip ]; then \
+			echo "vLLM codebase is missing; provide tmp/vllm-0.10.1.zip." >&2; \
+			exit 1; \
+		fi; \
+		mkdir -p data/raw; \
+		unzip -oq tmp/vllm-0.10.1.zip -d data/raw; \
+		if [ ! -d $(VLLM_DIR)/vllm ] || [ ! -d $(VLLM_DIR)/docs ]; then \
+			echo "vLLM archive did not contain the expected codebase and docs." >&2; \
+			exit 1; \
+		fi; \
+	fi
+
+index: prepare-vllm
 	uv run python -m src index --max_chunk_size $(MAX_CHUNK_SIZE)
 
 search:
@@ -128,4 +147,4 @@ clean:
 	find . -name '.mypy_cache' -exec rm -rf {} +
 
 
-.PHONY: help uv install prepare-datasets index search run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette run-moulinette_code run-moulinette_docs run-moulinette_answer_code run-moulinette_answer_docs evaluate-answers test lint clean
+.PHONY: help uv install prepare-datasets prepare-vllm index search run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette run-moulinette_code run-moulinette_docs run-moulinette_answer_code run-moulinette_answer_docs evaluate-answers test lint clean

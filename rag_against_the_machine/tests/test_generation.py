@@ -148,7 +148,8 @@ def test_generation_drops_lowest_ranked_chunks_to_fit_context(
     monkeypatch.setattr(
         generation_module,
         "MAX_CONTEXT_TOKENS",
-        len(f"Question\n{first_context}") + 256,
+        len(f"Question\n{first_context}")
+        + generation_module.MAX_NEW_TOKENS,
     )
 
     result = Generation(BudgetLLM()).generate(

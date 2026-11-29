@@ -16,6 +16,7 @@ help:
 	@echo "  prepare-vllm"
 	@echo "  index"
 	@echo "  search"
+	@echo "  evaluate"
 	@echo "  run-search_dataset_code"
 	@echo "  run-search_dataset_docs"
 	@echo "  answer [CONTEXT=code|markdown]"
@@ -74,6 +75,17 @@ index: prepare-vllm
 
 search:
 	uv run python -m src search --query "what is a multimodal model?" --k $(K)
+
+evaluate:
+	@if [ -z "$(strip $(STUDENT_SEARCH_RESULTS_PATH))" ] || \
+		[ -z "$(strip $(DATASET_PATH))" ]; then \
+		echo 'Error: STUDENT_SEARCH_RESULTS_PATH and DATASET_PATH are required.' >&2; \
+		echo 'Usage: make evaluate STUDENT_SEARCH_RESULTS_PATH=path/to/results.json DATASET_PATH=path/to/answered_dataset.json' >&2; \
+		exit 2; \
+	fi
+	uv run python -m src evaluate \
+		--student_search_results_path "$(STUDENT_SEARCH_RESULTS_PATH)" \
+		--dataset_path "$(DATASET_PATH)"
 
 run-search_dataset_code: prepare-datasets
 	uv run python -m src search_dataset --dataset_path $(DATASET_DIR)/UnansweredQuestions/dataset_code_public.json --k $(K) --save_directory $(SEARCH_RESULTS_DIR) --chunk_type code
@@ -147,4 +159,4 @@ clean:
 	find . -name '.mypy_cache' -exec rm -rf {} +
 
 
-.PHONY: help uv install prepare-datasets prepare-vllm index search run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette run-moulinette_code run-moulinette_docs run-moulinette_answer_code run-moulinette_answer_docs evaluate-answers test lint clean
+.PHONY: help uv install prepare-datasets prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette run-moulinette_code run-moulinette_docs run-moulinette_answer_code run-moulinette_answer_docs evaluate-answers test lint clean

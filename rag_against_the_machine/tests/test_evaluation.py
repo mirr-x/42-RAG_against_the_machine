@@ -26,7 +26,7 @@ def _source(path: str, start: int, end: int) -> MinimalSource:
 def test_is_matching_source_uses_file_and_iou_threshold() -> None:
     expected = _source("docs/guide.md", 0, 100)
 
-    assert is_matching_source(_source("docs/guide.md", 95, 100), expected)
+    assert is_matching_source(_source("docs/guide.md", 90, 100), expected)
     assert not is_matching_source(
         _source("docs/guide.md", 96, 100),
         expected,

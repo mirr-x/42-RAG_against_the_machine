@@ -11,6 +11,7 @@ from src.config import (
     INDEX_FILE,
     ROOT,
 )
+from src.evaluation.evaluation import evaluate as _evaluate
 from src.generation.generation import Generation
 from src.retrieval.retrieval import Retriever
 from src.indexing.indexing import Indexer
@@ -20,6 +21,17 @@ from src.generation.llm import LLM
 
 class CLI:
     """ CLI for the RAG system """
+    def evaluate(
+        self,
+        student_search_results_path: str,
+        dataset_path: str,
+    ) -> None:
+        """Evaluate retrieval results against a reference dataset."""
+        _evaluate(
+            student_search_results_path=student_search_results_path,
+            dataset_path=dataset_path,
+        )
+
     def index(self, max_chunk_size: int = 2000) -> None:
         """ Index the documentation and code corpus """
 

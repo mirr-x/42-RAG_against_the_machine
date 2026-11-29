@@ -138,11 +138,6 @@ run-moulinette_answer_code:
 run-moulinette_answer_docs:
 	./$(MOULINETTE) evaluate_student_answers $(ANSWER_RESULTS_DIR)/dataset_docs_public.json
 
-evaluate-answers:
-	uv run python -m src evaluate \
-	--student_search_results_path data/output/search_results_and_answer/UnansweredQuestions \
-	--reference_directory data/datasets/AnsweredQuestions \
-
 evo: prepare-datasets index run-search_dataset_code run-search_dataset_docs run-moulinette
 
 test:

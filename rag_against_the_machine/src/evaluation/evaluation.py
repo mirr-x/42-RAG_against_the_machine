@@ -4,8 +4,8 @@ from src.models import MinimalSource
 
 
 def is_matching_source(
-    expected: MinimalSource,
     retrieved: MinimalSource,
+    expected: MinimalSource,
 ) -> bool:
     """Determine whether a retrieved source matches the expected source."""
     raise NotImplementedError

@@ -82,13 +82,16 @@ dataset, not this local command.
 
 ## Step 5: Handle invalid inputs
 
-Report clear errors for missing files, unreadable or malformed JSON, invalid
-Pydantic data, non-positive `k`, invalid source ranges, and a dataset with no
-evaluable questions. Let the existing CLI error handling display application
-errors; do not silently return a score or catch all exceptions.
-
-Keep all functions type-annotated and documented, and ensure the new module
-passes the project's flake8 and mypy checks.
+- [ ] Report clear errors for missing files.
+- [ ] Report clear errors for unreadable files and malformed JSON.
+- [ ] Report clear errors when data fails Pydantic validation.
+- [ ] Reject non-positive `k` with a clear error.
+- [ ] Report invalid source ranges clearly.
+- [ ] Report a clear error when no questions can be evaluated.
+- [ ] Let the existing CLI error handling display application errors.
+- [ ] Do not silently return a score or catch all exceptions.
+- [ ] Add type annotations and documentation to all functions.
+- [ ] Ensure the evaluation module passes the project's flake8 and mypy checks.
 
 ## Step 6: Add focused tests
 

@@ -11,7 +11,7 @@ def is_matching_source(
     raise NotImplementedError
 
 
-def run_evaluate(
+def evaluate(
     student_search_results_path: str,
     dataset_path: str,
 ) -> float:

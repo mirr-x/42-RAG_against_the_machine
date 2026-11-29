@@ -11,7 +11,7 @@ The Fire CLI is in `src/cli/cli.py`, and `src/__main__.py` already converts
 common application errors into readable CLI errors. Add local evaluation only;
 the official score is produced by the provided Moulinette.
 
-## Step 1: Add the evaluator
+## Step 1: Add the evaluator  DONE
 
 Create `src/evaluation/evaluation.py` with two small functions:
 
@@ -82,10 +82,9 @@ dataset, not this local command.
 
 ## Step 5: Handle invalid inputs
 
-- [ ] Report clear errors for missing files.
-- [ ] Report clear errors for unreadable files and malformed JSON.
-- [ ] Report clear errors when data fails Pydantic validation.
-- [ ] Reject non-positive `k` with a clear error.
+- [x] Report clear errors for missing files.
+- [x] Report clear errors for unreadable files and malformed JSON.
+- [x] Report clear errors when data fails Pydantic validation.
 - [ ] Report invalid source ranges clearly.
 - [ ] Report a clear error when no questions can be evaluated.
 - [ ] Let the existing CLI error handling display application errors.

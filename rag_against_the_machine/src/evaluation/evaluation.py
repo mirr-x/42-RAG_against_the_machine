@@ -91,7 +91,7 @@ def is_matching_source(
 
     x = max(retrieved.last_character_index, expected.last_character_index)
     y = min(retrieved.first_character_index, expected.first_character_index)
-    union = max(0, x - y)
+    union = x - y
 
     if union <= 0:
         return False

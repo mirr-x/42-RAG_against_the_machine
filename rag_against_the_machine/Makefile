@@ -140,9 +140,8 @@ run-moulinette_answer_docs:
 
 evaluate-answers:
 	uv run python -m src evaluate \
-	--student_directory data/output/search_results_and_answer/UnansweredQuestions \
+	--student_search_results_path data/output/search_results_and_answer/UnansweredQuestions \
 	--reference_directory data/datasets/AnsweredQuestions \
-	--output_directory data/output/evaluation
 
 evo: prepare-datasets index run-search_dataset_code run-search_dataset_docs run-moulinette
 

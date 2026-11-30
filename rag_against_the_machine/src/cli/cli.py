@@ -1,5 +1,8 @@
 """ CLI for the RAG system """
 
+import json
+import sys
+import uuid
 from pathlib import Path
 from time import perf_counter
 from typing import List, Literal
@@ -15,7 +18,12 @@ from src.evaluation.evaluation import evaluate as _evaluate
 from src.generation.generation import Generation
 from src.retrieval.retrieval import Retriever
 from src.indexing.indexing import Indexer
-from src.models import Chunk, MinimalSource
+from src.models import (
+    Chunk,
+    MinimalSearchResults,
+    MinimalSource,
+    StudentSearchResults,
+)
 from src.generation.llm import LLM
 
 
@@ -45,19 +53,22 @@ class CLI:
         ).build()
 
     def search(self, query: str, k: int = 5) -> None:
-        """ Search the index for the given query """
-        retriver = Retriever(index_file=INDEX_FILE)
-        results: List[MinimalSource] = retriver.query(
+        """Search the index and print a StudentSearchResults JSON object."""
+        retriever = Retriever(index_file=INDEX_FILE)
+        results: List[MinimalSource] = retriever.query(
             query,
             k,
             MinimalSource
         )
-        for result in results:
-            print(
-                f'{result.file_path} '
-                f'[{result.first_character_index}:'
-                f'{result.last_character_index}]'
-            )
+        output = StudentSearchResults(
+            search_results=[MinimalSearchResults(
+                question_id=str(uuid.uuid4()),
+                question=query,
+                retrieved_sources=results,
+            )],
+            k=k,
+        )
+        print(json.dumps(output.model_dump(), ensure_ascii=False, indent=4))
 
     def search_dataset(
         self,
@@ -85,7 +96,7 @@ class CLI:
         k: int = 5,
         context: Literal["code", "markdown"] | None = None
     ) -> None:
-        """ Answer a question using the RAG system """
+        """Answer a question and print a MinimalAnswer JSON object."""
         start_time = perf_counter()
         sources: List[Chunk] = Retriever(index_file=INDEX_FILE).query(
             question,
@@ -93,20 +104,17 @@ class CLI:
             Chunk,
             chunk_type=context
         )
-        for source in sources:
-            print(
-                f'{source.file_path} '
-                f'[{source.first_character_index}:'
-                f'{source.last_character_index}]\n'
-            )
         qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
         generation = Generation(llm=qwen_llm)
         answer = generation.generate(
             question=question,
             retrieved_sources=sources
         )
-        print(answer.answer)
-        print(f"Time: {perf_counter() - start_time:.2f} seconds")
+        print(json.dumps(answer.model_dump(), ensure_ascii=False, indent=4))
+        print(
+            f"Time: {perf_counter() - start_time:.2f} seconds",
+            file=sys.stderr,
+        )
 
     def answer_dataset(
         self,

@@ -1,5 +1,6 @@
 """Tests for structured single-question answer generation."""
 
+import json
 from pathlib import Path
 
 from src.cli import cli as cli_module
@@ -60,7 +61,11 @@ def test_generation_returns_validated_answer_with_sources() -> None:
         def build_qwen_prompt(self, question: str, context: str) -> str:
             return f"{context}\n{question}"
 
-        def pipeline(self, prompt: str, **kwargs: object) -> list[dict[str, str]]:
+        def pipeline(
+            self,
+            prompt: str,
+            **kwargs: object,
+        ) -> list[dict[str, str]]:
             self.options = kwargs
             return [{"generated_text": "It returns 42."}]
 
@@ -122,9 +127,46 @@ def test_answer_prints_generated_answer(monkeypatch, capsys) -> None:
     CLI().answer("What does answer return?", k=1)
 
     captured = capsys.readouterr()
-    assert "It returns 42." in captured.out
-    assert "Time: 5.38 seconds" in captured.out
+    output = json.loads(captured.out)
+    assert output["question_id"] == "question-1"
+    assert output["question"] == "What does answer return?"
+    assert output["answer"] == "It returns 42."
+    assert output["retrieved_sources"][0]["file_path"] == "vllm/answer.py"
+    assert "Time: 5.38 seconds" in captured.err
     assert query_contexts == [None]
+
+
+def test_search_prints_validated_search_results(monkeypatch, capsys) -> None:
+    class FakeRetriever:
+        def __init__(self, index_file: Path) -> None:
+            pass
+
+        def query(
+            self,
+            question: str,
+            k: int,
+            data_type: type[MinimalSource],
+            chunk_type: str | None = None,
+        ) -> list[MinimalSource]:
+            return [_response().retrieved_sources[0]]
+
+    monkeypatch.setattr(cli_module, "Retriever", FakeRetriever)
+
+    CLI().search("What does answer return?", k=1)
+
+    captured = capsys.readouterr()
+    output = json.loads(captured.out)
+    assert output["k"] == 1
+    assert output["search_results"][0]["question"] == (
+        "What does answer return?"
+    )
+    assert output["search_results"][0]["retrieved_sources"] == [
+        {
+            "file_path": "vllm/answer.py",
+            "first_character_index": 0,
+            "last_character_index": 28,
+        }
+    ]
 
 
 def test_prompt_includes_system_instructions_and_context() -> None:

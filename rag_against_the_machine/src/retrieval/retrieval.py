@@ -111,8 +111,8 @@ class Retriever:
                 )
             if bm25_all.corpus_size != len(chunks_all):
                 raise TypeError(
-                    "Unified BM25 corpus and chunk list have mismatched sizes. "
-                    "Rebuild it with `make index`."
+                    "Unified BM25 corpus and chunk list have mismatched "
+                    "sizes. Rebuild it with `make index`."
                 )
             return (
                 bm25_by_type,

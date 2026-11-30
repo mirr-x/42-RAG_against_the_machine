@@ -2,6 +2,7 @@ UV := uv
 K := 10
 MAX_CHUNK_SIZE := 2000
 MAX_CONTEXT_LENGTH := 2000
+QUERY ?= what is a multimodal model?
 DATASET_DIR := data/datasets
 VLLM_DIR := data/raw/vllm-0.10.1
 SEARCH_RESULTS_DIR := data/output/search_results/UnansweredQuestions
@@ -83,7 +84,7 @@ index: prepare-vllm
 	uv run python -m src index --max_chunk_size $(MAX_CHUNK_SIZE)
 
 search:
-	uv run python -m src search --query "what is a multimodal model?" --k $(K)
+	uv run python -m src search --query "$(QUERY)" --k $(K)
 
 evaluate:
 	@if [ -z "$(strip $(STUDENT_SEARCH_RESULTS_PATH))" ] || \
@@ -115,20 +116,6 @@ run-answer-dataset_code:
 run-answer-dataset_docs:
 	uv run python -m src answer_dataset --student_search_results_path $(SEARCH_RESULTS_DIR)/dataset_docs_public.json --save_directory $(ANSWER_RESULTS_DIR) --k $(K)
 
-run-moulinette_code: prepare-datasets
-	./$(MOULINETTE) evaluate_student_search_results \
-	$(SEARCH_RESULTS_DIR)/dataset_code_public.json \
-	$(DATASET_DIR)/AnsweredQuestions/dataset_code_public.json \
-	--k $(K) \
-	--max_context_length $(MAX_CONTEXT_LENGTH)
-
-run-moulinette_docs: prepare-datasets
-	./$(MOULINETTE) evaluate_student_search_results \
-	$(SEARCH_RESULTS_DIR)/dataset_docs_public.json \
-	$(DATASET_DIR)/AnsweredQuestions/dataset_docs_public.json \
-	--k $(K) \
-	--max_context_length $(MAX_CONTEXT_LENGTH)
-
 run-moulinette: prepare-datasets
 	./$(MOULINETTE) evaluate_student_search_results \
 	$(SEARCH_RESULTS_DIR)/dataset_code_public.json \
@@ -140,12 +127,6 @@ run-moulinette: prepare-datasets
 	$(DATASET_DIR)/AnsweredQuestions/dataset_docs_public.json \
 	--k $(K) \
 	--max_context_length $(MAX_CONTEXT_LENGTH)
-
-run-moulinette_answer_code:
-	./$(MOULINETTE) evaluate_student_answers $(ANSWER_RESULTS_DIR)/dataset_code_public.json
-
-run-moulinette_answer_docs:
-	./$(MOULINETTE) evaluate_student_answers $(ANSWER_RESULTS_DIR)/dataset_docs_public.json
 
 evo: prepare-datasets index run-search_dataset_code run-search_dataset_docs run-moulinette
 
@@ -162,4 +143,4 @@ clean:
 	find . -name '.mypy_cache' -exec rm -rf {} +
 
 
-.PHONY: help uv install run debug prepare-datasets prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette run-moulinette_code run-moulinette_docs run-moulinette_answer_code run-moulinette_answer_docs evaluate-answers test lint clean
+.PHONY: help uv install run debug prepare-datasets prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette evo test lint clean

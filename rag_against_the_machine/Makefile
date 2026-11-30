@@ -13,6 +13,9 @@ help:
 	@echo "Available commands:"
 	@echo "  help"
 	@echo "  install"
+	@echo "  run"
+	@echo "  debug"
+	@echo "  prepare-datasets"
 	@echo "  prepare-vllm"
 	@echo "  index"
 	@echo "  search"
@@ -33,6 +36,12 @@ uv:
 
 install: uv
 	@UV_LINK_MODE=copy $(UV) sync
+
+run:
+	uv run python -m src
+
+debug:
+	uv run python -m pdb src/__main__.py
 
 prepare-datasets:
 	@mkdir -p $(DATASET_DIR)/AnsweredQuestions $(DATASET_DIR)/UnansweredQuestions
@@ -153,4 +162,4 @@ clean:
 	find . -name '.mypy_cache' -exec rm -rf {} +
 
 
-.PHONY: help uv install prepare-datasets prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette run-moulinette_code run-moulinette_docs run-moulinette_answer_code run-moulinette_answer_docs evaluate-answers test lint clean
+.PHONY: help uv install run debug prepare-datasets prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette run-moulinette_code run-moulinette_docs run-moulinette_answer_code run-moulinette_answer_docs evaluate-answers test lint clean

@@ -7,7 +7,7 @@ DATASET_DIR := data/datasets
 VLLM_DIR := data/raw/vllm-0.10.1
 SEARCH_RESULTS_DIR := data/output/search_results/UnansweredQuestions
 ANSWER_RESULTS_DIR := data/output/search_results_and_answer/UnansweredQuestions
-MOULINETTE := $(shell if [ -x moulinette ]; then echo moulinette; elif [ -x moulinette-ubuntu ]; then echo moulinette-ubuntu; else echo moulinette-fedora; fi)
+MOULINETTE := $(shell if [ -x moulinette ]; then echo moulinette; elif [ -x moulinette-ubuntu ]; then echo moulinette-ubuntu; elif [ -x tmp/moulinette-fedora ]; then echo tmp/moulinette-fedora; elif [ -x tmp/moulinette-ubuntu ]; then echo tmp/moulinette-ubuntu; else echo tmp/moulinette-fedora; fi)
 
 
 help:
@@ -26,6 +26,7 @@ help:
 	@echo "  answer [CONTEXT=code|markdown]"
 	@echo "  run-answer-dataset_code"
 	@echo "  run-answer-dataset_docs"
+	@echo "  prepare-moulinette"
 	@echo "  run-moulinette"
 	@echo "  evo"
 	@echo "  test"
@@ -61,6 +62,23 @@ prepare-datasets:
 		unzip -oq tmp/datasets_public.zip -d tmp/datasets_public; \
 		cp tmp/datasets_public/datasets_public/public/AnsweredQuestions/*.json $(DATASET_DIR)/AnsweredQuestions/; \
 		cp tmp/datasets_public/datasets_public/public/UnansweredQuestions/*.json $(DATASET_DIR)/UnansweredQuestions/; \
+	fi
+
+prepare-moulinette:
+	@set -e; \
+	if [ -x "$(MOULINETTE)" ]; then \
+		echo "Moulinette is already prepared"; \
+	else \
+		if [ ! -f tmp/moulinette.zip ]; then \
+			echo "Moulinette is missing; provide tmp/moulinette.zip." >&2; \
+			exit 1; \
+		fi; \
+		unzip -oq tmp/moulinette.zip -d tmp; \
+		chmod +x tmp/moulinette-fedora tmp/moulinette-ubuntu; \
+		if [ ! -x "$(MOULINETTE)" ]; then \
+			echo "Moulinette archive did not contain the expected executable." >&2; \
+			exit 1; \
+		fi; \
 	fi
 
 prepare-vllm:
@@ -116,7 +134,7 @@ run-answer-dataset_code:
 run-answer-dataset_docs:
 	uv run python -m src answer_dataset --student_search_results_path $(SEARCH_RESULTS_DIR)/dataset_docs_public.json --save_directory $(ANSWER_RESULTS_DIR) --k $(K)
 
-run-moulinette: prepare-datasets
+run-moulinette: prepare-datasets prepare-moulinette
 	./$(MOULINETTE) evaluate_student_search_results \
 	$(SEARCH_RESULTS_DIR)/dataset_code_public.json \
 	$(DATASET_DIR)/AnsweredQuestions/dataset_code_public.json \
@@ -143,4 +161,4 @@ clean:
 	find . -name '.mypy_cache' -exec rm -rf {} +
 
 
-.PHONY: help uv install run debug prepare-datasets prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette evo test lint clean
+.PHONY: help uv install run debug prepare-datasets prepare-moulinette prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette evo test lint clean

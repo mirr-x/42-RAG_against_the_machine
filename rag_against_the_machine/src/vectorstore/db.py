@@ -3,3 +3,5 @@
 import lancedb
 
 db = lancedb.connect("data/vector_db")
+
+print(db)

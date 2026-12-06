@@ -2,13 +2,16 @@
 
 import re
 import pickle
+from typing import List
+from pathlib import Path
 
 from rank_bm25 import BM25Okapi
-from pathlib import Path
 from tqdm import tqdm
 
 from src.chunking.chuncking import Chunking
-from src.models import Chunk, CodeChunk, MarkdownChunk
+from src.embeddings.embedder import Embedder
+from src.vectorstore.db import VectorDatabase
+from src.models import Chunk, CodeChunk, IndexingMode, MarkdownChunk
 
 TOKEN_PATTERN = re.compile(r'[A-Za-z0-9_]+')
 IDENTIFIER_PART_PATTERN = re.compile(
@@ -51,13 +54,28 @@ class Indexer:
         corpus_code_root: Path,
         chunks_file: Path,
         index_file: Path,
+        vector_index_file: Path,
+        mode: IndexingMode = IndexingMode.HYBRID,
         max_chunk_size: int = 2000,
-            ) -> None:
+    ) -> None:
+        """Initialize the indexer and its input/output paths.
+
+        Args:
+            project_root (Path): Root directory of the project being indexed.
+            corpus_docs_root (Path): dir containing documentation source files.
+            corpus_code_root (Path): Directory containing source-code files.
+            chunks_file (Path): Path where generated chunks will be saved.
+            index_file (Path): Path where the BM25 index will be saved.
+            mode (IndexingMode, optional): (LEXICAL, SEMANTIC, or HYBRID).
+            max_chunk_size (int, optional): Maximum size chunk.
+        """
         self.project_root = project_root
         self.corpus_docs_root = corpus_docs_root
         self.corpus_code_root = corpus_code_root
         self.chunks_file = chunks_file
         self.index_file = index_file
+        self.vector_index_file = vector_index_file
+        self.mode = mode
         self.max_chunk_size = max_chunk_size
 
     @staticmethod
@@ -85,7 +103,6 @@ class Indexer:
                         and normalized_part not in USELESS_WORDS
                     ):
                         tokens.append(normalized_part)
-
         return tokens
 
     @staticmethod
@@ -115,7 +132,7 @@ class Indexer:
         return " ".join(field for field in fields if field)
 
     def _build_bm25(self, chunks: list[Chunk]) -> dict[str, object]:
-        """Build typed BM25 indexes and a unified fallback index."""
+        """Build, persist, and return typed BM25 indexes."""
         chunks_by_type: dict[str, list[Chunk]] = {
             "code": [],
             "markdown": [],
@@ -172,7 +189,7 @@ class Indexer:
             epsilon=0.5,
         )
 
-        return {
+        lexical_index = {
             "version": 3,
             "algorithm": "rank-bm25",
             "bm25_by_type": bm25_by_type,
@@ -184,6 +201,20 @@ class Indexer:
             "bm25_all": bm25_all,
             "chunks_all": unified_chunks,
         }
+        self.index_file.parent.mkdir(parents=True, exist_ok=True)
+        with self.index_file.open("wb") as index_file:
+            pickle.dump(
+                lexical_index,
+                index_file,
+                protocol=pickle.HIGHEST_PROTOCOL,
+            )
+
+        print(
+            "LEXICAL Ingestion completed. "
+            f"Indexed {len(chunks)} chunks under "
+            f"'{self.index_file}'."
+        )
+        return lexical_index
 
     def _load_chunks(self) -> list[Chunk]:
         """Load and validate one JSONL chunk record per line."""
@@ -216,6 +247,40 @@ class Indexer:
             raise ValueError(f"Chunks file is empty: '{self.chunks_file}'.")
         return chunks
 
+    def _build_vector_index(self, chunks: list[Chunk]) -> None:
+        """Build a vector index from the given chunks.
+
+        Args:
+            chunks (list[Chunk]): chunks to be indexed.
+        """
+        vector_db = VectorDatabase(db_path=str(self.vector_index_file))
+        embedder = Embedder()
+
+        texts = [self.build_search_document(chunk) for chunk in chunks]
+        embeddings: List[List[float]] = embedder.embed_many(
+            texts,
+            show_progress_bar=True
+        )
+
+        records = [
+            {
+                "id": chunk.id,
+                "vector": embedding,
+                "content": chunk.content,
+                "file_path": chunk.file_path,
+                "chunk_type": chunk.chunk_type,
+                "first_character_index": chunk.first_character_index,
+                "last_character_index": chunk.last_character_index,
+                "metadata": chunk.metadata.model_dump()
+            }
+            for chunk, embedding in zip(chunks, embeddings)
+        ]
+        vector_db.create_table(
+            table_name="chunks",
+            records=records,
+            mode="overwrite"
+        )
+
     def build(self) -> int:
         """Chunk the corpus, build BM25, and save the persisted index."""
         Chunking(
@@ -227,13 +292,24 @@ class Indexer:
         ).run()
 
         chunks = self._load_chunks()
-        index = self._build_bm25(chunks)
-        self.index_file.parent.mkdir(parents=True, exist_ok=True)
-        with self.index_file.open('wb') as index_file:
-            pickle.dump(index, index_file, protocol=pickle.HIGHEST_PROTOCOL)
+        if self.mode == IndexingMode.LEXICAL:
+            self._build_bm25(chunks)
+        elif self.mode == IndexingMode.SEMANTIC:
+            self._build_vector_index(chunks)
+            print(
+                "SEMANTIC Ingestion completed. "
+                f"Indexed {len(chunks)} chunks under "
+                f"'{self.vector_index_file}'."
+            )
+        elif self.mode == IndexingMode.HYBRID:
+            self._build_bm25(chunks)
+            self._build_vector_index(chunks)
+            print(
+                "HYBRID Ingestion completed. "
+                f"Indexed {len(chunks)} chunks under "
+                f"'{self.index_file}' and '{self.vector_index_file}'."
+            )
+        else:
+            raise ValueError(f"Unsupported indexing mode: {self.mode}")
 
-        print(
-            f"Ingestion completed. Indexed {len(chunks)} chunks under "
-            f"'{self.index_file}'."
-        )
         return len(chunks)

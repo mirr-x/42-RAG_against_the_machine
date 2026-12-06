@@ -6,12 +6,50 @@ from sentence_transformers import SentenceTransformer
 
 
 class Embedder:
+    """Generate sentence embeddings using a sentence-transformer model."""
+
     def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
+        """Initialize the embedder with a sentence-transformer model."""
         self.model = SentenceTransformer(model_name)
 
     def embed(self, text: str) -> List[float]:
+        """Generate an embedding for a single text.
+
+        Args:
+            text (str): The text to embed.
+
+        Returns:
+            List[float]: The generated embedding.
+        """
         try:
-            embedding = self.model.encode(text)
+            embedding = self.model.encode(text, normalize_embeddings=True)
             return embedding.tolist()
         except (TypeError, ValueError, RuntimeError) as exc:
             raise RuntimeError(f"Failed to generate embedding: {exc}") from exc
+
+    def embed_many(
+        self,
+        texts: List[str],
+        show_progress_bar: bool = False
+    ) -> List[List[float]]:
+        """Generate embeddings for multiple texts.
+
+        Args:
+            texts (List[str]): The texts to embed.
+            show_progress_bar (bool, optional): Whether to display an encoding
+                progress bar. Defaults to False.
+
+        Returns:
+            List[List[float]]: The generated embeddings.
+        """
+        try:
+            return self.model.encode(
+                texts,
+                batch_size=32,
+                normalize_embeddings=True,
+                show_progress_bar=show_progress_bar
+            ).tolist()
+        except (TypeError, ValueError, RuntimeError) as exc:
+            raise RuntimeError(
+                f"Failed to generate embeddings: {exc}"
+            ) from exc

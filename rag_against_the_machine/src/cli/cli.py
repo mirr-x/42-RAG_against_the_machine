@@ -11,7 +11,8 @@ from src.config import (
     CHUNKS_FILE,
     CORPUS_CODE_ROOT,
     CORPUS_DOCS_ROOT,
-    INDEX_FILE,
+    BM25_INDEX_FILE,
+    VECTOR_INDEX_FILE,
     ROOT,
 )
 from src.evaluation.evaluation import evaluate as _evaluate
@@ -20,6 +21,7 @@ from src.retrieval.retrieval import Retriever
 from src.indexing.indexing import Indexer
 from src.models import (
     Chunk,
+    IndexingMode,
     MinimalSearchResults,
     MinimalSource,
     StudentSearchResults,
@@ -40,21 +42,33 @@ class CLI:
             dataset_path=dataset_path,
         )
 
-    def index(self, max_chunk_size: int = 2000) -> None:
+    def index(
+        self,
+        max_chunk_size: int = 2000,
+        mode: str = "hybrid",
+    ) -> None:
         """ Index the documentation and code corpus """
-
+        try:
+            mode_enum = IndexingMode(mode)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid indexing mode: {mode}. "
+                f"Valid modes are: {[m.value for m in IndexingMode]}"
+            ) from exc
         Indexer(
             project_root=ROOT,
             corpus_docs_root=CORPUS_DOCS_ROOT,
             corpus_code_root=CORPUS_CODE_ROOT,
             chunks_file=CHUNKS_FILE,
-            index_file=INDEX_FILE,
+            index_file=BM25_INDEX_FILE,
+            vector_index_file=VECTOR_INDEX_FILE,
+            mode=mode_enum,
             max_chunk_size=max_chunk_size
         ).build()
 
     def search(self, query: str, k: int = 5) -> None:
         """Search the index and print a StudentSearchResults JSON object."""
-        retriever = Retriever(index_file=INDEX_FILE)
+        retriever = Retriever(index_file=BM25_INDEX_FILE)
         results: List[MinimalSource] = retriever.query(
             query,
             k,
@@ -83,7 +97,7 @@ class CLI:
 
         print(
             'Saved student_search_results to ',
-            Retriever(index_file=INDEX_FILE).query_batch(
+            Retriever(index_file=BM25_INDEX_FILE).query_batch(
                 dataset_path=dataset_path_obj,
                 save_directory=save_directory_obj,
                 k=k,
@@ -98,7 +112,7 @@ class CLI:
     ) -> None:
         """Answer a question and print a MinimalAnswer JSON object."""
         start_time = perf_counter()
-        sources: List[Chunk] = Retriever(index_file=INDEX_FILE).query(
+        sources: List[Chunk] = Retriever(index_file=BM25_INDEX_FILE).query(
             question,
             k,
             Chunk,
@@ -127,7 +141,7 @@ class CLI:
         dataset_path: Path = Path(student_search_results_path)
         save_directory_path: Path = Path(save_directory)
 
-        retriever = Retriever(index_file=INDEX_FILE)
+        retriever = Retriever(index_file=BM25_INDEX_FILE)
         qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
         generation = Generation(llm=qwen_llm)
         print(

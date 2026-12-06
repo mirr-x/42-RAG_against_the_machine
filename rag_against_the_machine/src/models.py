@@ -1,9 +1,17 @@
 """Pydantic models used by code and Markdown chunkers."""
 
 from typing import Optional, List
+from enum import Enum
 import uuid
 
 from pydantic import BaseModel, Field
+
+
+class IndexingMode(str, Enum):
+    """Enumeration for indexing modes."""
+    HYBRID = "hybrid"
+    SEMANTIC = "semantic"
+    LEXICAL = "lexical"
 
 
 class MarkdownChunk(BaseModel):

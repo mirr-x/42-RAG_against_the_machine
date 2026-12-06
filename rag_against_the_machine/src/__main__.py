@@ -26,6 +26,9 @@ def main() -> None:
     except OSError as error:
         print(f"Input/output error: {error}", file=sys.stderr)
         raise SystemExit(1) from None
+    except RuntimeError as error:
+        print(f"Runtime error: {error}", file=sys.stderr)
+        raise SystemExit(1) from None
     except ValueError as error:
         print(f"Configuration error: {error}", file=sys.stderr)
         raise SystemExit(1) from None

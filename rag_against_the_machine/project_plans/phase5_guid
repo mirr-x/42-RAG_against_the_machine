@@ -111,7 +111,7 @@ uv run python -m src answer \
 Processing flow:
 
 1. Validate the query and `k` with the same rules as `Retriever.query`.
-2. Retrieve the top `k` `MinimalSource` objects from `INDEX_FILE`.
+2. Retrieve the top `k` `MinimalSource` objects from `BM25_INDEX_FILE`.
 3. Load the corresponding source spans.
 4. Generate one grounded answer with Qwen.
 5. Create a `MinimalAnswer` with a generated UUID, the original question,

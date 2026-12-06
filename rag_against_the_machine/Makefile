@@ -1,6 +1,7 @@
 UV := uv
 K := 10
 MAX_CHUNK_SIZE := 2000
+MODE ?= hybrid
 MAX_CONTEXT_LENGTH := 2000
 QUERY ?= what is a multimodal model?
 DATASET_DIR := data/datasets
@@ -18,7 +19,7 @@ help:
 	@echo "  debug"
 	@echo "  prepare-datasets"
 	@echo "  prepare-vllm"
-	@echo "  index"
+	@echo "  index [MODE=hybrid|semantic|lexical]"
 	@echo "  search"
 	@echo "  evaluate"
 	@echo "  run-search_dataset_code"
@@ -99,7 +100,7 @@ prepare-vllm:
 	fi
 
 index: prepare-vllm
-	uv run python -m src index --max_chunk_size $(MAX_CHUNK_SIZE)
+	uv run python -m src index --max_chunk_size $(MAX_CHUNK_SIZE) --mode $(MODE)
 
 search:
 	uv run python -m src search --query "$(QUERY)" --k $(K)

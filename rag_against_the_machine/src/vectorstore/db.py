@@ -11,7 +11,7 @@ class VectorDatabase:
     def create_table(
         self,
         table_name: str,
-        data: list,
+        records: list,
         mode: str = "create",
     ) -> None:
         """
@@ -19,17 +19,17 @@ class VectorDatabase:
 
         Args:
             table_name (str): Name of the table to create.
-            data (list): List of records to insert into the table.
+            records (list): List of records to insert into the table.
             mode (str): Creation mode: "create", "exist_ok", or "overwrite".
         """
         if not table_name.strip():
             raise ValueError("Table name cannot be empty.")
 
-        if not data:
+        if not records:
             raise ValueError("Cannot create a table without records.")
 
         try:
-            self.db.create_table(table_name, data=data, mode=mode)
+            self.db.create_table(table_name, data=records, mode=mode)
         except ValueError as error:
             raise ValueError(
                 f"Failed to create table '{table_name}': {error}"

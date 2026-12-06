@@ -1,7 +1,7 @@
 """ Vector database implementation using LanceDB """
 
-import lancedb
 from typing import List, Dict, Any
+import lancedb
 
 
 class VectorDatabase:
@@ -54,8 +54,6 @@ class VectorDatabase:
             raise ValueError("Cannot add empty records.")
 
         table = self.db.open_table(table_name)
-        if table is None:
-            raise ValueError(f"Table '{table_name}' does not exist.")
         try:
             table.add(records)
         except ValueError as error:
@@ -68,7 +66,7 @@ class VectorDatabase:
         table_name: str,
         query_vector: List[float],
         top_k: int = 5
-    ): # == add type hints
+    ) -> List[Dict[str, Any]]:
         """Search a table for records nearest to the query vector.
 
         Args:
@@ -79,6 +77,10 @@ class VectorDatabase:
         Returns:
             The matching records ranked by vector similarity.
         """
+
+        if top_k <= 0:
+            raise ValueError("top_k must be greater than zero.")
+
         if not table_name.strip():
             raise ValueError("Table name cannot be empty.")
 
@@ -86,50 +88,5 @@ class VectorDatabase:
             raise ValueError("Query vector cannot be empty.")
 
         table = self.db.open_table(table_name)
-        if table is None:
-            raise ValueError(f"Table '{table_name}' does not exist.")
-
         results = table.search(query=query_vector).limit(top_k).to_list()
         return results
-
-
-from src.embeddings.embedder import Embedder
-
-if __name__ == "__main__":
-    embedder = Embedder()
-    vector_db = VectorDatabase()
-
-    texts = [
-        "Load a machine learning model",
-        "Configure an HTTP server",
-        "Initialize neural network weights",
-    ]
-
-    vectors = embedder.embed(texts)
-
-    records = [
-        {
-            "id": f"test-{i}",
-            "vector": vectors[i],
-            "content": text,
-            "file_path": "test.py",
-            "chunk_type": "code",
-            "first_character_index": 0,
-            "last_character_index": len(text),
-        }
-        for i, text in enumerate(texts)
-    ]
-
-    vector_db.create_table("test_chunks", records)
-
-    query = "How do I initialize an AI model?"
-    query_vector = embedder.embed(query)
-
-    results = vector_db.search(
-        "test_chunks",
-        query_vector,
-        top_k=2,
-    )
-
-    for result in results:
-        print(result["content"], result["_distance"])

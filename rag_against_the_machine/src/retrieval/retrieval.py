@@ -13,42 +13,114 @@ from tqdm import tqdm
 from src.models import (
     Chunk,
     MinimalSource,
+    RagMode,
     StudentSearchResults,
     RagDataset,
     MinimalSearchResults,
+    CodeChunk,
+    MarkdownChunk,
 )
 from src.indexing.indexing import Indexer
+from src.embeddings.embedder import Embedder
+from src.vectorstore.db import VectorDatabase
 
 
 class Retriever:
     """Retriever class for searching the index."""
 
-    def __init__(self, index_file: Path) -> None:
-        self.index_file = index_file
-        if not self.index_file.exists():
-            raise FileNotFoundError(
-                f"Index file not found: '{self.index_file}'. "
-                "Build it first with `python -m src index`."
+    def __init__(
+        self,
+        bm25_index_file: Path,
+        vector_index_file: Path,
+        mode: RagMode
+    ) -> None:
+        """Initialize the retriever and load its persisted lexical index.
+
+        Args:
+            bm25_index_file: Path to the persisted BM25 index.
+            vector_index_file: Path to the vector database.
+            mode: Retrieval mode controlling which indexes are required.
+
+        Raises:
+            FileNotFoundError: If lexical or hybrid mode is selected and the
+                BM25 index does not exist.
+            ValueError: If the persisted BM25 index is invalid or cannot be
+                loaded.
+        """
+        self.bm25_index_file = bm25_index_file
+        self.vector_index_file = vector_index_file
+        self.mode = mode
+        self.bm25_by_type = {}
+        self.chunks_by_type = {}
+        self.bm25_all = None
+        self.chunks_all = []
+        self.chunks = []
+        self._chunks_by_source = {}
+        if mode in (RagMode.LEXICAL, RagMode.HYBRID):
+            if not self.bm25_index_file.exists():
+                raise FileNotFoundError(
+                    f"BM25 index not found: '{self.bm25_index_file}'."
+                )
+            (
+                self.bm25_by_type,
+                self.chunks_by_type,
+                self.bm25_all,
+                self.chunks_all,
+            ) = self._load_index()
+            self.chunks = self.chunks_all
+
+            for chunk in self.chunks:
+                source_key = (
+                    chunk.file_path,
+                    chunk.first_character_index,
+                    chunk.last_character_index,
+                )
+                self._chunks_by_source[source_key] = chunk
+
+        if mode in (RagMode.SEMANTIC, RagMode.HYBRID):
+            if not self.vector_index_file.exists():
+                raise FileNotFoundError(
+                    f"Vector index not found: '{self.vector_index_file}'."
+                )
+            self.embedder = Embedder()
+            self.vector_db = VectorDatabase(
+                db_path=str(self.vector_index_file)
             )
-        (
-            self.bm25_by_type,
-            self.chunks_by_type,
-            self.bm25_all,
-            self.chunks_all,
-        ) = self._load_index()
-        self.chunks = [
-            chunk
-            for typed_chunks in self.chunks_by_type.values()
-            for chunk in typed_chunks
-        ]
-        self._chunks_by_source: dict[tuple[str, int, int], Chunk] = {}
-        for chunk in self.chunks:
-            source_key = (
-                chunk.file_path,
-                chunk.first_character_index,
-                chunk.last_character_index,
+
+
+    def _vector_record_to_chunk(self, record: dict[str, Any]) -> Chunk:
+        """Convert a vector database record into a validated chunk.
+
+        Args:
+            record: Serialized vector record containing chunk data and
+                metadata.
+
+        Returns:
+            A validated ``Chunk`` with code or Markdown metadata.
+
+        Raises:
+            ValueError: If the record contains an unsupported chunk type.
+            ValidationError: If the record or its metadata is invalid.
+        """
+
+        if record["chunk_type"] == "code":
+            metadata = CodeChunk.model_validate(record["metadata"])
+        elif record["chunk_type"] == "markdown":
+            metadata = MarkdownChunk.model_validate(record["metadata"])
+        else:
+            raise ValueError(
+                f"Unknown chunk type: {record['chunk_type']}"
             )
-            self._chunks_by_source[source_key] = chunk
+
+        return Chunk(
+            id=record["id"],
+            content=record["content"],
+            file_path=record["file_path"],
+            chunk_type=record["chunk_type"],
+            first_character_index=record["first_character_index"],
+            last_character_index=record["last_character_index"],
+            metadata=metadata,
+        )
 
     def resolve_sources(self, sources: list[MinimalSource]) -> list[Chunk]:
         """Resolve search-result file offsets to their indexed chunks."""
@@ -80,8 +152,8 @@ class Retriever:
     ]:
         """Load and validate all BM25 indexes once per retriever."""
         try:
-            with self.index_file.open("rb") as index_file:
-                persisted_index = pickle.load(index_file)
+            with self.bm25_index_file.open("rb") as bm25_index_file:
+                persisted_index = pickle.load(bm25_index_file)
             if not isinstance(persisted_index, dict):
                 raise TypeError("Persisted index must be a dictionary.")
 
@@ -129,7 +201,7 @@ class Retriever:
             ValueError,
         ) as error:
             raise ValueError(
-                f"Error loading index file '{self.index_file}': {error}"
+                f"Error loading index file '{self.bm25_index_file}': {error}"
             ) from error
 
     def query(
@@ -140,9 +212,9 @@ class Retriever:
         chunk_type: Literal["code", "markdown"] | None = None,
     ) -> list[Any]:
         """Retrieve the top-k results for the given query."""
-        if not self.index_file.exists():
+        if not self.bm25_index_file.exists():
             raise FileNotFoundError(
-                f"Index file not found: '{self.index_file}'. "
+                f"Index file not found: '{self.bm25_index_file}'. "
                 "Build it first with `python -m src index`."
             )
         if (

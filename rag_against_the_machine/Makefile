@@ -8,6 +8,8 @@ DATASET_DIR := data/datasets
 VLLM_DIR := data/raw/vllm-0.10.1
 SEARCH_RESULTS_DIR := data/output/search_results/UnansweredQuestions
 ANSWER_RESULTS_DIR := data/output/search_results_and_answer/UnansweredQuestions
+UNANSWERED_CODE_DATASET := $(DATASET_DIR)/UnansweredQuestions/dataset_code_public.json
+UNANSWERED_DOCS_DATASET := $(DATASET_DIR)/UnansweredQuestions/dataset_docs_public.json
 MOULINETTE := $(shell if [ -x moulinette ]; then echo moulinette; elif [ -x moulinette-ubuntu ]; then echo moulinette-ubuntu; elif [ -x tmp/moulinette-fedora ]; then echo tmp/moulinette-fedora; elif [ -x tmp/moulinette-ubuntu ]; then echo tmp/moulinette-ubuntu; else echo tmp/moulinette-fedora; fi)
 
 
@@ -117,17 +119,28 @@ evaluate:
 		--dataset_path "$(DATASET_PATH)"
 
 run-search_dataset_code: prepare-datasets
-	uv run python -m src search_dataset --dataset_path $(DATASET_DIR)/UnansweredQuestions/dataset_code_public.json --k $(K) --save_directory $(SEARCH_RESULTS_DIR) --chunk_type code
+	uv run python -m src search_dataset \
+		--dataset_path $(UNANSWERED_CODE_DATASET) \
+		--k $(K) \
+		--save_directory $(SEARCH_RESULTS_DIR) \
+		--chunk_type code \
+		--mode $(MODE)
 
 run-search_dataset_docs: prepare-datasets
-	uv run python -m src search_dataset --dataset_path $(DATASET_DIR)/UnansweredQuestions/dataset_docs_public.json --k $(K) --save_directory $(SEARCH_RESULTS_DIR) --chunk_type markdown
+	uv run python -m src search_dataset \
+		--dataset_path $(UNANSWERED_DOCS_DATASET) \
+		--k $(K) \
+		--save_directory $(SEARCH_RESULTS_DIR) \
+		--chunk_type markdown \
+		--mode $(MODE)
 
 answer:
 	@if [ -z "$(strip $(QUESTION))" ]; then \
-		echo 'Error: QUESTION is required. Usage: make answer QUESTION="your question"' >&2; \
+		echo 'Error: QUESTION is required. Usage: make answer QUESTION="your question" MODE="your_mode"' >&2; \
 		exit 2; \
 	fi
-	uv run python -m src answer --question "$(QUESTION)" --k $(K) $(if $(strip $(CONTEXT)),--context "$(CONTEXT)",)
+	uv run python -m src answer \
+		--question "$(QUESTION)" --k $(K) --mode $(MODE) $(if $(strip $(CONTEXT)),--context "$(CONTEXT)",)
 
 run-answer-dataset_code:
 	uv run python -m src answer_dataset --student_search_results_path $(SEARCH_RESULTS_DIR)/dataset_code_public.json --save_directory $(ANSWER_RESULTS_DIR) --k $(K)

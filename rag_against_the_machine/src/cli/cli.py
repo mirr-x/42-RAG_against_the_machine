@@ -173,13 +173,26 @@ class CLI:
         student_search_results_path: str,
         save_directory: str,
         k: int | None = None,
+        mode: str = "lexical",
     ) -> None:
         """Generate answers for student search results and save them."""
         start_time = perf_counter()
         dataset_path: Path = Path(student_search_results_path)
         save_directory_path: Path = Path(save_directory)
 
-        retriever = Retriever(index_file=BM25_INDEX_FILE)
+        try:
+            mode_enum = RagMode(mode)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid RagMode: {mode}. "
+                f"Valid modes are: {[m.value for m in RagMode]}"
+            ) from exc
+
+        retriever = Retriever(
+            index_file=BM25_INDEX_FILE,
+            vector_index_file=VECTOR_INDEX_FILE,
+            mode=mode_enum
+        )
         qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
         generation = Generation(llm=qwen_llm)
         print(

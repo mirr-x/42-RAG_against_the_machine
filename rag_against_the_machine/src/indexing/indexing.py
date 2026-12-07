@@ -11,7 +11,7 @@ from tqdm import tqdm
 from src.chunking.chuncking import Chunking
 from src.embeddings.embedder import Embedder
 from src.vectorstore.db import VectorDatabase
-from src.models import Chunk, CodeChunk, IndexingMode, MarkdownChunk
+from src.models import Chunk, CodeChunk, RagMode, MarkdownChunk
 
 TOKEN_PATTERN = re.compile(r'[A-Za-z0-9_]+')
 IDENTIFIER_PART_PATTERN = re.compile(
@@ -55,7 +55,7 @@ class Indexer:
         chunks_file: Path,
         index_file: Path,
         vector_index_file: Path,
-        mode: IndexingMode = IndexingMode.HYBRID,
+        mode: RagMode = RagMode.HYBRID,
         max_chunk_size: int = 2000,
     ) -> None:
         """Initialize the indexer and its input/output paths.
@@ -66,7 +66,7 @@ class Indexer:
             corpus_code_root (Path): Directory containing source-code files.
             chunks_file (Path): Path where generated chunks will be saved.
             index_file (Path): Path where the BM25 index will be saved.
-            mode (IndexingMode, optional): (LEXICAL, SEMANTIC, or HYBRID).
+            mode (RagMode, optional): (LEXICAL, SEMANTIC, or HYBRID).
             max_chunk_size (int, optional): Maximum size chunk.
         """
         self.project_root = project_root
@@ -292,16 +292,16 @@ class Indexer:
         ).run()
 
         chunks = self._load_chunks()
-        if self.mode == IndexingMode.LEXICAL:
+        if self.mode == RagMode.LEXICAL:
             self._build_bm25(chunks)
-        elif self.mode == IndexingMode.SEMANTIC:
+        elif self.mode == RagMode.SEMANTIC:
             self._build_vector_index(chunks)
             print(
                 "SEMANTIC Ingestion completed. "
                 f"Indexed {len(chunks)} chunks under "
                 f"'{self.vector_index_file}'."
             )
-        elif self.mode == IndexingMode.HYBRID:
+        elif self.mode == RagMode.HYBRID:
             self._build_bm25(chunks)
             self._build_vector_index(chunks)
             print(

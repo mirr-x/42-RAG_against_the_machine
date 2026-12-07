@@ -8,6 +8,11 @@ class VectorDatabase:
     def __init__(self, db_path: str = "data/processed/vector_db"):
         self.db = lancedb.connect(db_path)
 
+    def count_records(self, table_name: str) -> int:
+        """Return the number of records in a vector table."""
+        table = self.db.open_table(table_name)
+        return table.count_rows()
+
     def create_table(
         self,
         table_name: str,

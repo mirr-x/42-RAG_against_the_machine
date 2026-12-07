@@ -21,7 +21,7 @@ from src.retrieval.retrieval import Retriever
 from src.indexing.indexing import Indexer
 from src.models import (
     Chunk,
-    IndexingMode,
+    RagMode,
     MinimalSearchResults,
     MinimalSource,
     StudentSearchResults,
@@ -45,16 +45,17 @@ class CLI:
     def index(
         self,
         max_chunk_size: int = 2000,
-        mode: str = "hybrid",
+        mode: str = "lexical",
     ) -> None:
         """ Index the documentation and code corpus """
         try:
-            mode_enum = IndexingMode(mode)
+            mode_enum = RagMode(mode)
         except ValueError as exc:
             raise ValueError(
-                f"Invalid indexing mode: {mode}. "
-                f"Valid modes are: {[m.value for m in IndexingMode]}"
+                f"Invalid RagMode: {mode}. "
+                f"Valid modes are: {[m.value for m in RagMode]}"
             ) from exc
+
         Indexer(
             project_root=ROOT,
             corpus_docs_root=CORPUS_DOCS_ROOT,
@@ -66,9 +67,21 @@ class CLI:
             max_chunk_size=max_chunk_size
         ).build()
 
-    def search(self, query: str, k: int = 5) -> None:
+    def search(self, query: str, k: int = 5, mode: str = "lexical") -> None:
         """Search the index and print a StudentSearchResults JSON object."""
-        retriever = Retriever(index_file=BM25_INDEX_FILE)
+        try:
+            mode_enum = RagMode(mode)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid RagMode: {mode}. "
+                f"Valid modes are: {[m.value for m in RagMode]}"
+            ) from exc
+
+        retriever = Retriever(
+            bm25_index_file=BM25_INDEX_FILE,
+            vector_index_file=VECTOR_INDEX_FILE,
+            mode=mode_enum
+        )
         results: List[MinimalSource] = retriever.query(
             query,
             k,
@@ -89,15 +102,27 @@ class CLI:
         dataset_path: str,
         save_directory: str,
         k: int = 5,
+        mode: str = "lexical",
         chunk_type: Literal["code", "markdown"] | None = None,
     ) -> None:
         """ Answer questions from a dataset and save the results to a file """
         dataset_path_obj: Path = Path(dataset_path)
         save_directory_obj: Path = Path(save_directory)
+        try:
+            mode_enum = RagMode(mode)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid RagMode: {mode}. "
+                f"Valid modes are: {[m.value for m in RagMode]}"
+            ) from exc
 
         print(
             'Saved student_search_results to ',
-            Retriever(index_file=BM25_INDEX_FILE).query_batch(
+            Retriever(
+                bm25_index_file=BM25_INDEX_FILE,
+                vector_index_file=VECTOR_INDEX_FILE,
+                mode=mode_enum
+            ).query_batch(
                 dataset_path=dataset_path_obj,
                 save_directory=save_directory_obj,
                 k=k,
@@ -108,11 +133,24 @@ class CLI:
         self,
         question: str,
         k: int = 5,
-        context: Literal["code", "markdown"] | None = None
+        context: Literal["code", "markdown"] | None = None,
+        mode: str = "lexical",
     ) -> None:
         """Answer a question and print a MinimalAnswer JSON object."""
         start_time = perf_counter()
-        sources: List[Chunk] = Retriever(index_file=BM25_INDEX_FILE).query(
+        try:
+            mode_enum = RagMode(mode)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid RagMode: {mode}. "
+                f"Valid modes are: {[m.value for m in RagMode]}"
+            ) from exc
+
+        sources: List[Chunk] = Retriever(
+            bm25_index_file=BM25_INDEX_FILE,
+            vector_index_file=VECTOR_INDEX_FILE,
+            mode=mode_enum
+        ).query(
             question,
             k,
             Chunk,

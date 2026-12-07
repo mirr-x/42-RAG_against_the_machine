@@ -87,7 +87,6 @@ class Retriever:
                 db_path=str(self.vector_index_file)
             )
 
-
     def _vector_record_to_chunk(self, record: dict[str, Any]) -> Chunk:
         """Convert a vector database record into a validated chunk.
 
@@ -204,19 +203,43 @@ class Retriever:
                 f"Error loading index file '{self.bm25_index_file}': {error}"
             ) from error
 
-    def query(
-        self,
-        query: str,
-        k: int = 5,
-        data_type: type[MinimalSource] | type[Chunk] = MinimalSource,
-        chunk_type: Literal["code", "markdown"] | None = None,
-    ) -> list[Any]:
-        """Retrieve the top-k results for the given query."""
-        if not self.bm25_index_file.exists():
-            raise FileNotFoundError(
-                f"Index file not found: '{self.bm25_index_file}'. "
-                "Build it first with `python -m src index`."
+    @staticmethod
+    def _rank_top_k(
+        bm25_index: BM25Okapi,
+        tokenized_query: list[str],
+        k: int,
+    ) -> list[int]:
+        """Return the indices of the top-k BM25 results, best first."""
+        scores = bm25_index.get_scores(tokenized_query)
+        top_indices = np.argpartition(scores, -k)[-k:]
+        return [
+            int(index)
+            for index in sorted(
+                top_indices,
+                key=lambda index: float(scores[int(index)]),
+                reverse=True,
             )
+        ]
+
+    @staticmethod
+    def _tokenize_query(
+        query: str,
+        split_camel_case: bool,
+    ) -> list[str]:
+        """Tokenize a query and reject queries with no searchable terms."""
+        tokenized_query = Indexer.tokenize(
+            query,
+            split_camel_case=split_camel_case,
+        )
+        if not tokenized_query:
+            raise ValueError(
+                "Query string must contain at least one valid token "
+                "after tokenization."
+            )
+        return tokenized_query
+
+    def _validate_query_request(self, query: str, k: int) -> None:
+        """Validate index availability and basic query arguments."""
         if (
             not query
             or not isinstance(query, str)
@@ -231,85 +254,104 @@ class Retriever:
         if not isinstance(k, int) or k <= 0:
             raise ValueError("k must be a positive integer.")
 
+    def _validate_query_options(
+        self,
+        k: int,
+        data_type: type[MinimalSource] | type[Chunk],
+        chunk_type: Literal["code", "markdown"] | None,
+    ) -> Literal["code", "markdown"] | None:
+        """Validate result options and return the selected chunk type."""
         if data_type not in (Chunk, MinimalSource):
             raise ValueError("data_type must be Chunk or MinimalSource.")
         if chunk_type not in (None, "code", "markdown"):
             raise ValueError("chunk_type must be 'code' or 'markdown'.")
-        selected_types: list[str]
-        if chunk_type is not None:
+
+        if self.mode == RagMode.SEMANTIC:
+            if chunk_type is not None:
+                raise ValueError(
+                    "Filtering by chunk_type is not supported in semantic mode"
+                )
+            selected_count = self.vector_db.count_records("chunks")
+        elif chunk_type is None:
+            selected_count = len(self.chunks_all)
+        else:
             if chunk_type not in self.bm25_by_type:
                 raise ValueError(
                     f"No {chunk_type} chunks are available in the index."
                 )
-            selected_types = [chunk_type]
             selected_count = len(self.chunks_by_type[chunk_type])
-        else:
-            selected_types = []
-            selected_count = len(self.chunks_all)
+
         if k > selected_count:
             raise ValueError("k cannot be greater than the number of chunks.")
+        return chunk_type
 
-        if chunk_type is None:
-            tokenized_query = Indexer.tokenize(
-                query,
-                split_camel_case=True,
+    def query(
+        self,
+        query: str,
+        k: int = 5,
+        data_type: type[MinimalSource] | type[Chunk] = MinimalSource,
+        chunk_type: Literal["code", "markdown"] | None = None,
+    ) -> list[Any]:
+        """Retrieve the top-k results for the given query."""
+        self._validate_query_request(query, k)
+        selected_type: Literal["code", "markdown"] | None = (
+            self._validate_query_options(
+                k,
+                data_type,
+                chunk_type,
             )
-            if not tokenized_query:
-                raise ValueError(
-                    "Query string must contain at least one valid token "
-                    "after tokenization."
-                )
-            scores = self.bm25_all.get_scores(tokenized_query)
-            top_indices = np.argpartition(scores, -k)[-k:]
-            top_indices_sorted = sorted(
-                top_indices,
-                key=lambda i: float(scores[i]),
-                reverse=True,
-            )
-            top_k_sorted = [
-                ("all", int(index)) for index in top_indices_sorted
-            ]
+        )
+
+        if self.mode == RagMode.SEMANTIC:
+            results = self._semantic_search(query, k)
         else:
-            index_type = selected_types[0]
-            tokenized_query = Indexer.tokenize(
-                query,
-                split_camel_case=index_type == "code",
-            )
-            if not tokenized_query:
-                raise ValueError(
-                    "Query string must contain at least one valid token "
-                    "after tokenization."
+            if selected_type is None:
+                if self.bm25_all is None:
+                    raise ValueError(
+                        "BM25 index is unavailable for this retrieval mode."
+                    )
+                tokenized_query = self._tokenize_query(
+                    query,
+                    split_camel_case=True,
                 )
-            scores = self.bm25_by_type[index_type].get_scores(
-                tokenized_query
-            )
-            top_indices = np.argpartition(scores, -k)[-k:]
-            top_indices_sorted = sorted(
-                top_indices,
-                key=lambda i: float(scores[int(i)]),
-                reverse=True,
-            )
-            top_k_sorted = [
-                (index_type, int(index))
-                for index in top_indices_sorted
-            ]
-
-        top_k_results: list[MinimalSource | Chunk] = []
-        for index_type, index in top_k_sorted:
-            if index_type == "all":
-                chunk = self.chunks_all[index]
+                top_k_sorted = [
+                    ("all", index)
+                    for index in self._rank_top_k(
+                        self.bm25_all,
+                        tokenized_query,
+                        k,
+                    )
+                ]
             else:
-                chunk = self.chunks_by_type[index_type][index]
+                tokenized_query = self._tokenize_query(
+                    query,
+                    split_camel_case=selected_type == "code",
+                )
+                top_k_sorted = [
+                    (selected_type, index)
+                    for index in self._rank_top_k(
+                        self.bm25_by_type[selected_type],
+                        tokenized_query,
+                        k,
+                    )
+                ]
 
-            if data_type == Chunk:
-                top_k_results.append(Chunk.model_validate(chunk))
-            elif data_type == MinimalSource:
-                top_k_results.append(MinimalSource(
-                    file_path=chunk.file_path,
-                    first_character_index=chunk.first_character_index,
-                    last_character_index=chunk.last_character_index
-                ))
-        return top_k_results
+            top_k_results: list[MinimalSource | Chunk] = []
+            for index_type, index in top_k_sorted:
+                if index_type == "all":
+                    chunk = self.chunks_all[index]
+                else:
+                    chunk = self.chunks_by_type[index_type][index]
+
+                if data_type == Chunk:
+                    top_k_results.append(Chunk.model_validate(chunk))
+                elif data_type == MinimalSource:
+                    top_k_results.append(MinimalSource(
+                        file_path=chunk.file_path,
+                        first_character_index=chunk.first_character_index,
+                        last_character_index=chunk.last_character_index
+                    ))
+            return top_k_results
 
     def query_batch(
         self,
@@ -369,3 +411,29 @@ class Retriever:
         except (OSError, TypeError, ValueError) as e:
             raise ValueError(f"Error saving search results: {e}") from e
         return result_path
+
+    def _semantic_search(
+        self,
+        query: str,
+        k: int
+    ) -> List[Chunk]:
+        """Summary.
+
+        Args:
+            query (str): Description.
+            k (int): Description.
+
+        Returns:
+            List[Chunk]: Description.
+        """
+        query_vector = self.embedder.embed(query)
+
+        records = self.vector_db.search(
+            table_name="chunks",
+            query_vector=query_vector,
+            top_k=k
+        )
+        return [
+            self._vector_record_to_chunk(record)
+            for record in records
+        ]

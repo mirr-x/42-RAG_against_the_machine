@@ -285,6 +285,121 @@ class Retriever:
             raise ValueError("k cannot be greater than the number of chunks.")
         return chunk_type
 
+    def _chunks_to_minimal_sources(
+        self,
+        chunks: list[Chunk]
+    ) -> list[MinimalSource]:
+        """Convert a list of Chunk objects to MinimalSource objects."""
+        sources: list[MinimalSource] = []
+        for chunk in chunks:
+            source_key = (
+                chunk.file_path,
+                chunk.first_character_index,
+                chunk.last_character_index,
+            )
+            self._chunks_by_source[source_key] = chunk
+            sources.append(MinimalSource(
+                file_path=chunk.file_path,
+                first_character_index=chunk.first_character_index,
+                last_character_index=chunk.last_character_index,
+            ))
+        return sources
+
+    @staticmethod
+    def _reciprocal_rank_fusion(
+        rankings: list[list[Chunk]],
+        k: int,
+    ) -> list[Chunk]:
+        """Combine ranked chunk lists using Reciprocal Rank Fusion."""
+        scores: dict[str, float] = {}
+        chunks: dict[str, Chunk] = {}
+        for ranking in rankings:
+            for rank, chunk in enumerate(ranking, start=1):
+                scores[chunk.id] = scores.get(chunk.id, 0.0) + (
+                    1 / (60 + rank)
+                )
+                chunks[chunk.id] = chunk
+        ranked_chunks = sorted(
+            chunks.values(),
+            key=lambda chunk: scores[chunk.id],
+            reverse=True,
+        )
+        return ranked_chunks[:k]
+
+    def _lexical_search(
+        self,
+        query: str,
+        k: int,
+        chunk_type: Literal["code", "markdown"] | None = None,
+    ) -> list[Chunk]:
+        """Retrieve chunks using BM25."""
+        if chunk_type is None:
+            if self.bm25_all is None:
+                raise ValueError("BM25 index is unavailable.")
+            tokenized_query = self._tokenize_query(
+                query,
+                split_camel_case=True,
+            )
+            chunks = self.chunks_all
+            indices = self._rank_top_k(self.bm25_all, tokenized_query, k)
+        elif chunk_type in ("code", "markdown"):
+            tokenized_query = self._tokenize_query(
+                query,
+                split_camel_case=chunk_type == "code",
+            )
+            chunks = self.chunks_by_type[chunk_type]
+            indices = self._rank_top_k(
+                self.bm25_by_type[chunk_type],
+                tokenized_query,
+                k,
+            )
+        return [Chunk.model_validate(chunks[index]) for index in indices]
+
+    def _semantic_search(
+        self,
+        query: str,
+        k: int
+    ) -> List[Chunk]:
+        """Summary.
+
+        Args:
+            query (str): Description.
+            k (int): Description.
+
+        Returns:
+            List[Chunk]: Description.
+        """
+        query_vector = self.embedder.embed(query)
+
+        records = self.vector_db.search(
+            table_name="chunks",
+            query_vector=query_vector,
+            top_k=k
+        )
+        return [
+            self._vector_record_to_chunk(record)
+            for record in records
+        ]
+
+    def _hybrid_search(
+        self,
+        lexical_results: list[Chunk],
+        semantic_results: list[Chunk],
+        k: int,
+        chunk_type: Literal["code", "markdown"] | None = None,
+    ) -> list[Chunk]:
+        """Combine lexical and semantic search results."""
+        if chunk_type in ("code", "markdown"):
+            semantic_results = [
+                chunk for chunk in semantic_results
+                if chunk.chunk_type == chunk_type
+            ]
+        combined_results = self._reciprocal_rank_fusion(
+            [lexical_results, semantic_results],
+            k
+        )
+        return combined_results
+
     def query(
         self,
         query: str,
@@ -302,56 +417,17 @@ class Retriever:
             )
         )
 
-        if self.mode == RagMode.SEMANTIC:
+        if self.mode == RagMode.LEXICAL:
+            results = self._lexical_search(query, k, chunk_type)
+        elif self.mode == RagMode.SEMANTIC:
             results = self._semantic_search(query, k)
-        else:
-            if selected_type is None:
-                if self.bm25_all is None:
-                    raise ValueError(
-                        "BM25 index is unavailable for this retrieval mode."
-                    )
-                tokenized_query = self._tokenize_query(
-                    query,
-                    split_camel_case=True,
-                )
-                top_k_sorted = [
-                    ("all", index)
-                    for index in self._rank_top_k(
-                        self.bm25_all,
-                        tokenized_query,
-                        k,
-                    )
-                ]
-            else:
-                tokenized_query = self._tokenize_query(
-                    query,
-                    split_camel_case=selected_type == "code",
-                )
-                top_k_sorted = [
-                    (selected_type, index)
-                    for index in self._rank_top_k(
-                        self.bm25_by_type[selected_type],
-                        tokenized_query,
-                        k,
-                    )
-                ]
-
-            top_k_results: list[MinimalSource | Chunk] = []
-            for index_type, index in top_k_sorted:
-                if index_type == "all":
-                    chunk = self.chunks_all[index]
-                else:
-                    chunk = self.chunks_by_type[index_type][index]
-
-                if data_type == Chunk:
-                    top_k_results.append(Chunk.model_validate(chunk))
-                elif data_type == MinimalSource:
-                    top_k_results.append(MinimalSource(
-                        file_path=chunk.file_path,
-                        first_character_index=chunk.first_character_index,
-                        last_character_index=chunk.last_character_index
-                    ))
-            return top_k_results
+        elif self.mode == RagMode.HYBRID:
+            lexical = self._lexical_search(query, k, chunk_type)
+            semantic = self._semantic_search(query, k)
+            results = self._hybrid_search(lexical, semantic, k, chunk_type)
+        if data_type is MinimalSource:
+            return self._chunks_to_minimal_sources(results)
+        return results
 
     def query_batch(
         self,
@@ -411,29 +487,3 @@ class Retriever:
         except (OSError, TypeError, ValueError) as e:
             raise ValueError(f"Error saving search results: {e}") from e
         return result_path
-
-    def _semantic_search(
-        self,
-        query: str,
-        k: int
-    ) -> List[Chunk]:
-        """Summary.
-
-        Args:
-            query (str): Description.
-            k (int): Description.
-
-        Returns:
-            List[Chunk]: Description.
-        """
-        query_vector = self.embedder.embed(query)
-
-        records = self.vector_db.search(
-            table_name="chunks",
-            query_vector=query_vector,
-            top_k=k
-        )
-        return [
-            self._vector_record_to_chunk(record)
-            for record in records
-        ]

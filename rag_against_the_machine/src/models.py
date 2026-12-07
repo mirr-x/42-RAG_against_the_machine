@@ -7,7 +7,7 @@ import uuid
 from pydantic import BaseModel, Field
 
 
-class IndexingMode(str, Enum):
+class RagMode(str, Enum):
     """Enumeration for indexing modes."""
     HYBRID = "hybrid"
     SEMANTIC = "semantic"

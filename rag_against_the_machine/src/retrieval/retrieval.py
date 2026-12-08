@@ -30,9 +30,9 @@ class Retriever:
 
     def __init__(
         self,
-        bm25_index_file: Path,
-        vector_index_file: Path,
-        mode: RagMode
+        bm25_index_file: Path | str,
+        vector_index_file: Path | str | None = None,
+        mode: RagMode = RagMode.LEXICAL,
     ) -> None:
         """Initialize the retriever and load its persisted lexical index.
 
@@ -47,19 +47,22 @@ class Retriever:
             ValueError: If the persisted BM25 index is invalid or cannot be
                 loaded.
         """
-        self.bm25_index_file = bm25_index_file
-        self.vector_index_file = vector_index_file
+        self.bm25_index_file = Path(bm25_index_file)
+        self.vector_index_file = (
+            Path(vector_index_file) if vector_index_file is not None else None
+        )
         self.mode = mode
-        self.bm25_by_type = {}
-        self.chunks_by_type = {}
-        self.bm25_all = None
-        self.chunks_all = []
+        self.bm25_by_type: dict[str, BM25Okapi] = {}
+        self.chunks_by_type: dict[str, list[Chunk]] = {}
+        self.bm25_all: BM25Okapi | None = None
+        self.chunks_all: list[Chunk] = []
         self.chunks = []
         self._chunks_by_source = {}
         if mode in (RagMode.LEXICAL, RagMode.HYBRID):
             if not self.bm25_index_file.exists():
                 raise FileNotFoundError(
-                    f"BM25 index not found: '{self.bm25_index_file}'."
+                    f"Index file not found: '{self.bm25_index_file}'. "
+                    "Build it first with `make index`."
                 )
             (
                 self.bm25_by_type,
@@ -78,6 +81,8 @@ class Retriever:
                 self._chunks_by_source[source_key] = chunk
 
         if mode in (RagMode.SEMANTIC, RagMode.HYBRID):
+            if self.vector_index_file is None:
+                raise FileNotFoundError("Vector index not configured.")
             if not self.vector_index_file.exists():
                 raise FileNotFoundError(
                     f"Vector index not found: '{self.vector_index_file}'."
@@ -102,6 +107,7 @@ class Retriever:
             ValidationError: If the record or its metadata is invalid.
         """
 
+        metadata: CodeChunk | MarkdownChunk
         if record["chunk_type"] == "code":
             metadata = CodeChunk.model_validate(record["metadata"])
         elif record["chunk_type"] == "markdown":
@@ -409,12 +415,10 @@ class Retriever:
     ) -> list[Any]:
         """Retrieve the top-k results for the given query."""
         self._validate_query_request(query, k)
-        selected_type: Literal["code", "markdown"] | None = (
-            self._validate_query_options(
-                k,
-                data_type,
-                chunk_type,
-            )
+        self._validate_query_options(
+            k,
+            data_type,
+            chunk_type,
         )
 
         if self.mode == RagMode.LEXICAL:

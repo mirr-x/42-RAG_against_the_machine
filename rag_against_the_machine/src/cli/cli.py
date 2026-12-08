@@ -189,7 +189,7 @@ class CLI:
             ) from exc
 
         retriever = Retriever(
-            index_file=BM25_INDEX_FILE,
+            bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
             mode=mode_enum
         )

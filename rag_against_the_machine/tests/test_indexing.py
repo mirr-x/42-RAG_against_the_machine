@@ -52,6 +52,7 @@ def _index_documents(
         corpus_code_root=tmp_path,
         chunks_file=tmp_path / "chunks.jsonl",
         index_file=tmp_path / "index.pkl",
+        vector_index_file=tmp_path / "vector_db",
     )._build_bm25(chunks)
     return documents
 

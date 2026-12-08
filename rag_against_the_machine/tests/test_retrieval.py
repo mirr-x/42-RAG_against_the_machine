@@ -9,7 +9,7 @@ import pytest
 from rank_bm25 import BM25Okapi
 
 from src.indexing.indexing import Indexer
-from src.models import Chunk, CodeChunk, MarkdownChunk, MinimalSource
+from src.models import Chunk, CodeChunk, MarkdownChunk, MinimalSource, RagMode
 from src.retrieval.retrieval import Retriever
 
 
@@ -106,6 +106,7 @@ def _write_typed_index(path: Path) -> None:
         corpus_code_root=path.parent,
         chunks_file=path.parent / "chunks.jsonl",
         index_file=path,
+        vector_index_file=path.parent / "vector_db",
     )._build_bm25(chunks)
     with path.open("wb") as file:
         pickle.dump(index, file)
@@ -115,7 +116,10 @@ def test_query_returns_ranked_sources_and_offsets(tmp_path: Path) -> None:
     index_path = tmp_path / "bm25.pkl"
     _write_index(index_path)
 
-    results = Retriever(index_path).query("alpha", k=1)
+    results = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+    ).query("alpha", k=1)
 
     assert len(results) == 1
     assert results[0].model_dump() == {
@@ -130,7 +134,10 @@ def test_query_can_restrict_results_to_code_or_markdown(
 ) -> None:
     index_path = tmp_path / "typed-index.pkl"
     _write_typed_index(index_path)
-    retriever = Retriever(index_path)
+    retriever = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+    )
 
     code_results = retriever.query(
         "docsneedle",
@@ -151,7 +158,10 @@ def test_unfiltered_query_merges_typed_indexes(tmp_path: Path) -> None:
     index_path = tmp_path / "typed-index.pkl"
     _write_typed_index(index_path)
 
-    results = Retriever(index_path).query("codeonly docsneedle", k=2)
+    results = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+    ).query("codeonly docsneedle", k=2)
 
     assert {result.file_path for result in results} == {
         "vllm/code.py",
@@ -171,7 +181,10 @@ def test_typed_index_loading_does_not_revalidate_chunks(
 
     monkeypatch.setattr(Chunk, "model_validate", reject_validation)
 
-    retriever = Retriever(index_path)
+    retriever = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+    )
 
     assert len(retriever.chunks) == 2
 
@@ -182,7 +195,10 @@ def test_resolve_sources_maps_search_offsets_to_chunks(
     index_path = tmp_path / "bm25.pkl"
     _write_index(index_path)
 
-    chunks = Retriever(index_path).resolve_sources(
+    chunks = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+    ).resolve_sources(
         [
             MinimalSource(
                 file_path="vllm/one.py",
@@ -204,7 +220,10 @@ def test_resolve_sources_rejects_unknown_search_offsets(
     _write_index(index_path)
 
     with pytest.raises(ValueError, match="does not match any indexed chunk"):
-        Retriever(index_path).resolve_sources(
+        Retriever(
+            bm25_index_file=index_path,
+            mode=RagMode.LEXICAL,
+        ).resolve_sources(
             [
                 MinimalSource(
                     file_path="vllm/missing.py",
@@ -234,7 +253,10 @@ def test_query_rejects_invalid_inputs(
     _write_index(index_path)
 
     with pytest.raises(ValueError, match=error):
-        Retriever(index_path).query(query, k)
+        Retriever(
+            bm25_index_file=index_path,
+            mode=RagMode.LEXICAL,
+        ).query(query, k)
 
 
 def test_query_rejects_missing_index(tmp_path: Path) -> None:
@@ -242,7 +264,10 @@ def test_query_rejects_missing_index(tmp_path: Path) -> None:
         FileNotFoundError,
         match=r"Index file not found: .*Build it first with",
     ):
-        Retriever(tmp_path / "missing.pkl").query("alpha")
+        Retriever(
+            bm25_index_file=tmp_path / "missing.pkl",
+            mode=RagMode.LEXICAL,
+        ).query("alpha")
 
 
 def test_query_accepts_k_larger_than_twenty_five(tmp_path: Path) -> None:
@@ -277,7 +302,10 @@ def test_query_accepts_k_larger_than_twenty_five(tmp_path: Path) -> None:
             file,
         )
 
-    results = Retriever(index_path).query("term10", k=30)
+    results = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+    ).query("term10", k=30)
 
     assert len(results) == 30
 
@@ -301,7 +329,10 @@ def test_query_batch_preserves_ids_and_saves_json(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    result_path = Retriever(index_path).query_batch(
+    result_path = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+    ).query_batch(
         dataset_path,
         tmp_path / "results",
         k=1,

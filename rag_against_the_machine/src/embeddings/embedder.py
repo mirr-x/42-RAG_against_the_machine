@@ -1,6 +1,6 @@
 """Embedding Module for generating sentence embeddings."""
 
-from typing import List
+from typing import List, cast
 
 from sentence_transformers import SentenceTransformer
 
@@ -23,7 +23,7 @@ class Embedder:
         """
         try:
             embedding = self.model.encode(text, normalize_embeddings=True)
-            return embedding.tolist()
+            return cast(List[float], embedding.tolist())
         except (TypeError, ValueError, RuntimeError) as exc:
             raise RuntimeError(f"Failed to generate embedding: {exc}") from exc
 
@@ -43,12 +43,13 @@ class Embedder:
             List[List[float]]: The generated embeddings.
         """
         try:
-            return self.model.encode(
+            embeddings = self.model.encode(
                 texts,
                 batch_size=32,
                 normalize_embeddings=True,
-                show_progress_bar=show_progress_bar
-            ).tolist()
+                show_progress_bar=show_progress_bar,
+            )
+            return cast(List[List[float]], embeddings.tolist())
         except (TypeError, ValueError, RuntimeError) as exc:
             raise RuntimeError(
                 f"Failed to generate embeddings: {exc}"

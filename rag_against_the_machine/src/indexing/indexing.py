@@ -54,8 +54,8 @@ class Indexer:
         corpus_code_root: Path,
         chunks_file: Path,
         index_file: Path,
-        vector_index_file: Path,
-        mode: RagMode = RagMode.HYBRID,
+        vector_index_file: Path | None = None,
+        mode: RagMode = RagMode.LEXICAL,
         max_chunk_size: int = 2000,
     ) -> None:
         """Initialize the indexer and its input/output paths.

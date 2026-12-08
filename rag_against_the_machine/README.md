@@ -157,10 +157,11 @@ unavailable answer instead of invented source details.
 
 Measured in the current workspace:
 
-- Full indexing: 22,235 chunks in 36.42 seconds.
-- 100 documentation questions: 15.78 seconds.
-- 99 code questions: 35.50 seconds.
-- Unit tests: 45 passing.
+- Full indexing: 22,235 chunks (20,920 code and 1,315 Markdown).
+- 100 documentation questions: retrieved successfully in the current run.
+- 99 code questions: retrieved successfully in about 8.6 seconds.
+- Unit tests: 46 passing.
+- Flake8 and mypy: passing.
 
 Official Moulinette Recall@5:
 

@@ -89,8 +89,13 @@ def test_answer_prints_generated_answer(monkeypatch, capsys) -> None:
     query_contexts: list[str | None] = []
 
     class FakeRetriever:
-        def __init__(self, index_file: Path) -> None:
-            pass
+        def __init__(
+            self,
+            bm25_index_file: Path,
+            vector_index_file: Path,
+            mode: object,
+        ) -> None:
+            del bm25_index_file, vector_index_file, mode
 
         def query(
             self,
@@ -138,8 +143,13 @@ def test_answer_prints_generated_answer(monkeypatch, capsys) -> None:
 
 def test_search_prints_validated_search_results(monkeypatch, capsys) -> None:
     class FakeRetriever:
-        def __init__(self, index_file: Path) -> None:
-            pass
+        def __init__(
+            self,
+            bm25_index_file: Path,
+            vector_index_file: Path,
+            mode: object,
+        ) -> None:
+            del bm25_index_file, vector_index_file, mode
 
         def query(
             self,

@@ -1,0 +1,109 @@
+Perfect! 🎉 Since `chunk_file()` is added and passes lint, let's move on.
+
+## **Bonus 3 — Step 4: Detect changed, new, and deleted files**
+
+First, understand the idea:
+
+We need a small **manifest file** that remembers which source files were indexed during the previous run.
+
+For each file, we'll store:
+
+- Its path relative to the project root.
+- Its last modification time (`mtime_ns`).
+- Its size in bytes.
+
+Example:
+
+```
+{
+  "vllm-0.10.1/model.py": {
+    "mtime_ns": 1733500000000000000,
+    "size": 2048
+  }
+}
+```
+
+On the next indexing run, we'll compare the current files with this manifest:
+
+| Situation                                | Meaning        |
+| ---------------------------------------- | -------------- |
+| File isn't in manifest                   | New file       |
+| Modification time or size changed        | Changed file   |
+| File is in manifest but no longer exists | Deleted file   |
+| Everything matches                       | Unchanged file |
+
+We'll use this information in the next steps to decide what needs re-indexing.
+
+### **4.1 — Add the manifest path**
+
+Inside `Indexer.__init__`, add:
+
+```
+self.manifest_file = self.chunks_file.with_suffix(".manifest.json")
+```
+
+For example, if your chunks file is `chunks.jsonl`, the manifest will be `chunks.manifest.json`.
+
+Also, add this import if it isn't already present:
+
+```
+import json
+```
+
+### **4.2 — Add file discovery**
+
+Inside your `Indexer` class, add:
+
+```
+def _get_source_files(self) -> dict:    """Return source files and their modification information."""    source_roots = (        self.project_root / self.corpus_code_root,        self.project_root / self.corpus_docs_root,    )    files = {}    for root in source_roots:        if not root.is_dir():            raise FileNotFoundError(f"Corpus directory not found: {root}")        for path in root.rglob("*"):            if not path.is_file() or path.suffix.lower() not in {".py", ".md"}:                continue            stat = path.stat()            relative_path = str(path.relative_to(self.project_root))            files[relative_path] = {                "mtime_ns": stat.st_mtime_ns,                "size": stat.st_size,            }    return files
+```
+
+**What does this do?**
+
+1. Looks through your Python and Markdown corpus directories.
+2. Finds every `.py` and `.md` file.
+3. Gets each file's modification time and size.
+4. Uses the same project-relative path format as your chunks.
+
+### **4.3 — Add manifest loading**
+
+```
+def _load_manifest(self) -> dict:    """Load the previous indexing manifest."""    if not self.manifest_file.exists():        return {}    try:        with self.manifest_file.open("r", encoding="utf-8") as file:            return json.load(file)    except json.JSONDecodeError:        return {}
+```
+
+If no manifest exists yet, we return an empty dictionary. This will make the first incremental run treat all files as new.
+
+### **4.4 — Detect changes**
+
+```
+def _detect_changes(self) -> tuple[list[Path], set[str]]:    """Return changed/new files and deleted file paths."""    current_files = self._get_source_files()    previous_files = self._load_manifest()    changed_files = [        self.project_root / path        for path, info in current_files.items()        if previous_files.get(path) != info    ]    deleted_files = set(previous_files) - set(current_files)    return changed_files, deleted_files
+```
+
+The result contains:
+
+- `changed_files`: actual `Path` objects, ready for `chunk_file()`.
+- `deleted_files`: relative paths, ready for filtering old chunks.
+
+**Important:** We're only detecting changes here. We are not modifying your chunks or indexes yet.
+
+### **Your task now**
+
+Add these three pieces to `indexing.py`:
+
+1. `manifest_file` inside `__init__`.
+2. `_get_source_files()`.
+3. `_load_manifest()` and `_detect_changes()`.
+
+Then run your lint checks.
+
+Don't change `build()` yet. We'll connect everything after confirming detection works.
+
+**Bonus progress**
+
+- Bonus 1 — Semantic embeddings: 100%
+- Bonus 2 — Hybrid retrieval: 100%
+- Bonus 3 — Incremental indexing: 25%
+
+Subprogress: Inspect existing code ✓ · Single-file chunking ✓ · Change detection implementation in progress · Update chunks and indexes pending · Testing pending
+
+Send me your updated `indexing.py` (or just the new methods and lint output), and we'll test the detection before moving on.

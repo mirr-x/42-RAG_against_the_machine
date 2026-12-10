@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import json
+
 import pytest
 
 from src.indexing.indexing import Indexer
@@ -165,6 +167,109 @@ def test_code_tokenizer_splits_camel_case_identifiers() -> None:
         "nixl",
         "connector",
     ]
+
+
+def test_incremental_build_skips_unchanged_corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    source = code_root / "model.py"
+    source.write_text("def model():\n    return 1\n", encoding="utf-8")
+
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    chunk = _chunk(
+        "def model():\n    return 1\n",
+        CodeChunk(name="model", type="function", signature="def model()"),
+        file_path="vllm/model.py",
+    )
+    chunks_file.write_text(chunk.model_dump_json() + "\n", encoding="utf-8")
+    index_file.write_bytes(b"existing-index")
+
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+    )
+    manifest_file.write_text(
+        json.dumps(indexer._scan_corpus()),
+        encoding="utf-8",
+    )
+
+    def reject_build(chunks: list[Chunk]) -> dict[str, object]:
+        del chunks
+        raise AssertionError("BM25 should not rebuild when sources are unchanged")
+
+    monkeypatch.setattr(indexer, "_build_bm25", reject_build)
+
+    assert indexer.build() == 1
+
+
+def test_incremental_build_rechunks_only_changed_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    changed_source = code_root / "changed.py"
+    changed_source.write_text("def changed():\n    return 2\n", encoding="utf-8")
+    unchanged_source = code_root / "unchanged.py"
+    unchanged_source.write_text("def unchanged():\n    return 1\n", encoding="utf-8")
+
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+    )
+
+    previous_manifest = indexer._scan_corpus()
+    changed_digest = previous_manifest["vllm/changed.py"]
+    previous_manifest["vllm/changed.py"] = "old-digest"
+    manifest_file.write_text(json.dumps(previous_manifest), encoding="utf-8")
+
+    unchanged_chunk = _chunk(
+        "def unchanged():\n    return 1\n",
+        CodeChunk(name="unchanged", type="function", signature="def unchanged()"),
+        file_path="vllm/unchanged.py",
+    )
+    old_changed_chunk = _chunk(
+        "def changed():\n    return 0\n",
+        CodeChunk(name="changed", type="function", signature="def changed()"),
+        file_path="vllm/changed.py",
+    )
+    chunks_file.write_text(
+        unchanged_chunk.model_dump_json() + "\n"
+        + old_changed_chunk.model_dump_json() + "\n",
+        encoding="utf-8",
+    )
+
+    captured: list[Chunk] = []
+
+    def capture_build(chunks: list[Chunk]) -> dict[str, object]:
+        captured.extend(chunks)
+        return {}
+
+    monkeypatch.setattr(indexer, "_build_bm25", capture_build)
+
+    count = indexer.build()
+
+    assert count == len(captured)
+    assert changed_digest != "old-digest"
+    assert {chunk.file_path for chunk in captured} == {
+        "vllm/unchanged.py",
+        "vllm/changed.py",
+    }
+    assert len([chunk for chunk in captured if chunk.file_path == "vllm/changed.py"]) > 0
 
 
 def test_markdown_metadata_does_not_split_camel_case(

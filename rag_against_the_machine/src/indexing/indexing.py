@@ -2,6 +2,8 @@
 
 import re
 import pickle
+import hashlib
+import json
 from typing import List
 from pathlib import Path
 
@@ -9,6 +11,8 @@ from rank_bm25 import BM25Okapi
 from tqdm import tqdm
 
 from src.chunking.chuncking import Chunking
+from src.chunking.markdown import chunk_markdown_file
+from src.chunking.python import chunk_python_file
 from src.embeddings.embedder import Embedder
 from src.vectorstore.db import VectorDatabase
 from src.models import Chunk, CodeChunk, RagMode, MarkdownChunk
@@ -55,6 +59,7 @@ class Indexer:
         chunks_file: Path,
         index_file: Path,
         vector_index_file: Path | None = None,
+        manifest_file: Path | None = None,
         mode: RagMode = RagMode.LEXICAL,
         max_chunk_size: int = 2000,
     ) -> None:
@@ -75,6 +80,9 @@ class Indexer:
         self.chunks_file = chunks_file
         self.index_file = index_file
         self.vector_index_file = vector_index_file
+        self.manifest_file = manifest_file or (
+            self.chunks_file.parent / "index_manifest.json"
+        )
         self.mode = mode
         self.max_chunk_size = max_chunk_size
 
@@ -281,15 +289,121 @@ class Indexer:
             mode="overwrite"
         )
 
+    def _scan_corpus(self) -> dict[str, str]:
+        """Return current corpus file paths and content hashes."""
+        manifests: dict[str, str] = {}
+        corpus_roots = (
+            (self.project_root / self.corpus_code_root, ".py"),
+            (self.project_root / self.corpus_docs_root, ".md"),
+        )
+        for corpus_root, suffix in corpus_roots:
+            if not corpus_root.is_dir():
+                raise FileNotFoundError(
+                    f"Corpus directory does not exist: '{corpus_root}'."
+                )
+            for source_path in sorted(corpus_root.rglob(f"*{suffix}")):
+                relative_path = str(source_path.relative_to(self.project_root))
+                content = source_path.read_bytes()
+                manifests[relative_path] = hashlib.sha256(content).hexdigest()
+        return manifests
+
+    def _load_manifest(self) -> dict[str, str]:
+        """Load the previous source manifest, or return an empty manifest."""
+        if not self.manifest_file.is_file():
+            return {}
+        try:
+            data = json.loads(self.manifest_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            message = (
+                f"Could not read index manifest '{self.manifest_file}': "
+                f"{error}"
+            )
+            raise ValueError(message) from error
+        if not isinstance(data, dict):
+            raise ValueError("Index manifest must contain a JSON object.")
+        return data
+
+    def _save_manifest(self, manifest: dict[str, str]) -> None:
+        """Persist the current source manifest."""
+        self.manifest_file.parent.mkdir(parents=True, exist_ok=True)
+        self.manifest_file.write_text(
+            json.dumps(manifest, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+
+    def _indexes_exist(self) -> bool:
+        """Return whether persisted indexes required by this mode exist."""
+        if not self.chunks_file.is_file():
+            return False
+        if self.mode in (RagMode.LEXICAL, RagMode.HYBRID):
+            if not self.index_file.is_file():
+                return False
+        if self.mode in (RagMode.SEMANTIC, RagMode.HYBRID):
+            if self.vector_index_file is None:
+                return False
+            if not self.vector_index_file.exists():
+                return False
+        return True
+
+    def _write_chunks(self, chunks: list[Chunk]) -> None:
+        """Replace the JSONL chunk corpus with the provided chunks."""
+        self.chunks_file.parent.mkdir(parents=True, exist_ok=True)
+        with self.chunks_file.open("w", encoding="utf-8") as output_file:
+            for chunk in chunks:
+                json_record = chunk.model_dump_json(exclude_none=True)
+                output_file.write(json_record + "\n")
+
     def build(self) -> int:
-        """Chunk the corpus, build BM25, and save the persisted index."""
-        Chunking(
-            project_root=self.project_root,
-            corpus_docs_root=self.corpus_docs_root,
-            corpus_code_root=self.corpus_code_root,
-            output_path=self.chunks_file,
-            max_chunk_size=self.max_chunk_size,
-        ).run()
+        """Incrementally chunk changed files and rebuild indexes."""
+        current_manifest = self._scan_corpus()
+        previous_manifest = self._load_manifest()
+
+        if previous_manifest == current_manifest and self._indexes_exist():
+            chunks = self._load_chunks()
+            print(
+                "Incremental ingestion complete. No source files changed; "
+                f"using {len(chunks)} existing chunks."
+            )
+            return len(chunks)
+
+        changed_files = {
+            path for path, digest in current_manifest.items()
+            if previous_manifest.get(path) != digest
+        }
+        deleted_files = set(previous_manifest) - set(current_manifest)
+
+        if not previous_manifest or not self.chunks_file.is_file():
+            Chunking(
+                project_root=self.project_root,
+                corpus_docs_root=self.corpus_docs_root,
+                corpus_code_root=self.corpus_code_root,
+                output_path=self.chunks_file,
+                max_chunk_size=self.max_chunk_size,
+            ).run()
+        else:
+            unaffected_chunks = [
+                chunk for chunk in self._load_chunks()
+                if chunk.file_path not in changed_files
+                and chunk.file_path not in deleted_files
+            ]
+            affected_files = changed_files
+            for relative_path in sorted(affected_files):
+                source_path = self.project_root / relative_path
+                if relative_path.endswith(".py"):
+                    unaffected_chunks.extend(chunk_python_file(
+                        project_root=self.project_root,
+                        source_path=source_path,
+                        corpus_root=self.corpus_code_root,
+                        max_chunk_size=self.max_chunk_size,
+                    ))
+                elif relative_path.endswith(".md"):
+                    unaffected_chunks.extend(chunk_markdown_file(
+                        project_root=self.project_root,
+                        source_path=source_path,
+                        corpus_root=self.corpus_docs_root,
+                        max_chunk_size=self.max_chunk_size,
+                    ))
+            self._write_chunks(unaffected_chunks)
 
         chunks = self._load_chunks()
         if self.mode == RagMode.LEXICAL:
@@ -312,4 +426,5 @@ class Indexer:
         else:
             raise ValueError(f"Unsupported indexing mode: {self.mode}")
 
+        self._save_manifest(current_manifest)
         return len(chunks)

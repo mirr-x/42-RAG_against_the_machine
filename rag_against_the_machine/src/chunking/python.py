@@ -315,6 +315,28 @@ class ASTCodeChunker:
         return chunks
 
 
+def chunk_python_file(
+    project_root: Path,
+    source_path: Path,
+    corpus_root: Path,
+    max_chunk_size: int = 2000,
+) -> list[Chunk]:
+    """Chunk one Python source file and return project-relative chunks."""
+    chunker = ASTCodeChunker(
+        file_path=source_path,
+        max_chunk_size=max_chunk_size,
+    )
+    try:
+        relative_file_path = source_path.relative_to(project_root)
+    except ValueError:
+        relative_file_path = corpus_root / source_path.name
+
+    chunks = chunker.chunks_python_file()
+    for chunk in chunks:
+        chunk.file_path = str(relative_file_path)
+    return chunks
+
+
 def iter_python_corpus_chunks(
     project_root: Path,
     corpus_root: Path,

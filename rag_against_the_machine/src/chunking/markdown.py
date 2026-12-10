@@ -109,6 +109,26 @@ def _chunk_markdown_file(
     return markdown_chunks
 
 
+def chunk_markdown_file(
+    project_root: Path,
+    source_path: Path,
+    corpus_root: Path,
+    max_chunk_size: int = 2000,
+) -> list[Chunk]:
+    """Chunk one Markdown source file and return project-relative chunks."""
+    text = source_path.read_text(encoding="utf-8")
+    try:
+        relative_file_path = source_path.relative_to(project_root)
+    except ValueError:
+        relative_file_path = corpus_root / source_path.name
+
+    return _chunk_markdown_file(
+        text=text,
+        file_path=str(relative_file_path),
+        max_chunk_size=max_chunk_size,
+    )
+
+
 def iter_markdown_corpus_chunks(
     project_root: Path,
     corpus_root: Path,

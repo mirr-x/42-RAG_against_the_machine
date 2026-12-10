@@ -13,6 +13,7 @@ from src.config import (
     CORPUS_DOCS_ROOT,
     BM25_INDEX_FILE,
     VECTOR_INDEX_FILE,
+    INDEX_MANIFEST_FILE,
     ROOT,
 )
 from src.evaluation.evaluation import evaluate as _evaluate
@@ -63,6 +64,7 @@ class CLI:
             chunks_file=CHUNKS_FILE,
             index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
+            manifest_file=INDEX_MANIFEST_FILE,
             mode=mode_enum,
             max_chunk_size=max_chunk_size
         ).build()

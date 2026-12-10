@@ -160,8 +160,9 @@ Measured in the current workspace:
 - Full indexing: 22,235 chunks (20,920 code and 1,315 Markdown).
 - 100 documentation questions: retrieved successfully in the current run.
 - 99 code questions: retrieved successfully in about 8.6 seconds.
-- Unit tests: 46 passing.
+- Unit tests: 48 passing.
 - Flake8 and mypy: passing.
+- Incremental rebuild: second unchanged build reused all 22,235 chunks.
 
 Official Moulinette Recall@5:
 
@@ -181,6 +182,9 @@ Both result files were accepted as valid.
 - Character offsets are preserved for exact source and recall validation.
 - Pydantic models define JSON boundaries between pipeline stages.
 - The answer model is loaded once for batch generation.
+- Incremental indexing stores SHA-256 file hashes in
+  `data/processed/index_manifest.json`; changed files are rechunked and deleted
+  files are removed before the indexes are rebuilt.
 - Local evaluation is separate from Moulinette, which remains the authority for
   official retrieval scores.
 

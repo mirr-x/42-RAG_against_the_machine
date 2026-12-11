@@ -197,7 +197,11 @@ def test_incremental_build_skips_unchanged_corpus(tmp_path: Path, monkeypatch: p
         manifest_file=manifest_file,
     )
     manifest_file.write_text(
-        json.dumps(indexer._scan_corpus()),
+        json.dumps({
+            "version": 2,
+            "max_chunk_size": 2000,
+            "source_files": indexer._scan_corpus(),
+        }),
         encoding="utf-8",
     )
 
@@ -208,6 +212,68 @@ def test_incremental_build_skips_unchanged_corpus(tmp_path: Path, monkeypatch: p
     monkeypatch.setattr(indexer, "_build_bm25", reject_build)
 
     assert indexer.build() == 1
+
+
+def test_incremental_build_rechunks_when_max_chunk_size_changes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    source = code_root / "model.py"
+    source.write_text("def model():\n    return 1\n", encoding="utf-8")
+
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    chunk = _chunk(
+        "def model():\n    return 1\n",
+        CodeChunk(name="model", type="function", signature="def model()"),
+        file_path="vllm/model.py",
+    )
+    chunks_file.write_text(chunk.model_dump_json() + "\n", encoding="utf-8")
+    index_file.write_bytes(b"existing-index")
+
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+        max_chunk_size=1000,
+    )
+    manifest_file.write_text(
+        json.dumps(indexer._scan_corpus()),
+        encoding="utf-8",
+    )
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+        max_chunk_size=1500,
+    )
+
+    build_count = 0
+
+    def capture_build(chunks: list[Chunk]) -> dict[str, object]:
+        nonlocal build_count
+        build_count += 1
+        assert len(chunks) == 1
+        return {}
+
+    monkeypatch.setattr(indexer, "_build_bm25", capture_build)
+
+    assert indexer.build() == 1
+    assert build_count == 1
+
+    assert indexer.build() == 1
+    assert build_count == 1
 
 
 def test_incremental_build_rechunks_only_changed_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -235,7 +301,14 @@ def test_incremental_build_rechunks_only_changed_file(tmp_path: Path, monkeypatc
     previous_manifest = indexer._scan_corpus()
     changed_digest = previous_manifest["vllm/changed.py"]
     previous_manifest["vllm/changed.py"] = "old-digest"
-    manifest_file.write_text(json.dumps(previous_manifest), encoding="utf-8")
+    manifest_file.write_text(
+        json.dumps({
+            "version": 2,
+            "max_chunk_size": 2000,
+            "source_files": previous_manifest,
+        }),
+        encoding="utf-8",
+    )
 
     unchanged_chunk = _chunk(
         "def unchanged():\n    return 1\n",

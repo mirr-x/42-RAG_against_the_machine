@@ -157,12 +157,12 @@ unavailable answer instead of invented source details.
 
 Measured in the current workspace:
 
-- Full indexing: 22,235 chunks (20,920 code and 1,315 Markdown).
+- Full indexing: 23,872 chunks (22,436 code and 1,436 Markdown).
 - 100 documentation questions: retrieved successfully in the current run.
 - 99 code questions: retrieved successfully in about 8.6 seconds.
-- Unit tests: 48 passing.
+- Unit tests: 57 passing.
 - Flake8 and mypy: passing.
-- Incremental rebuild: second unchanged build reused all 22,235 chunks.
+- Incremental rebuild: second unchanged build reused all 23,872 chunks.
 
 Official Moulinette Recall@5:
 

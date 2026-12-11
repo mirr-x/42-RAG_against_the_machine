@@ -47,6 +47,8 @@ USELESS_WORDS = {
     "with",
 }
 
+MANIFEST_VERSION = 2
+
 
 class Indexer:
     """Create the chunk corpus and persist a searchable BM25 index."""
@@ -321,13 +323,35 @@ class Indexer:
             raise ValueError(message) from error
         if not isinstance(data, dict):
             raise ValueError("Index manifest must contain a JSON object.")
-        return data
+        if data.get("version") != MANIFEST_VERSION:
+            return {}
+        if data.get("max_chunk_size") != self.max_chunk_size:
+            return {}
+
+        source_files = data.get("source_files")
+        if not isinstance(source_files, dict) or not all(
+            isinstance(path, str) and isinstance(digest, str)
+            for path, digest in source_files.items()
+        ):
+            raise ValueError(
+                "Index manifest source_files must contain string "
+                "path-to-digest entries."
+            )
+        return source_files
 
     def _save_manifest(self, manifest: dict[str, str]) -> None:
         """Persist the current source manifest."""
         self.manifest_file.parent.mkdir(parents=True, exist_ok=True)
         self.manifest_file.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True),
+            json.dumps(
+                {
+                    "version": MANIFEST_VERSION,
+                    "max_chunk_size": self.max_chunk_size,
+                    "source_files": manifest,
+                },
+                indent=2,
+                sort_keys=True,
+            ),
             encoding="utf-8",
         )
 

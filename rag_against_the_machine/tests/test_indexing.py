@@ -6,8 +6,9 @@ import json
 
 import pytest
 
+from src.indexing.index_lexical import build_bm25
 from src.indexing.indexing import Indexer
-from src.models import Chunk, CodeChunk, MarkdownChunk
+from src.models import Chunk, CodeChunk, MarkdownChunk, RagMode
 
 
 def _chunk(
@@ -44,18 +45,12 @@ def _index_documents(
             documents.extend(tokenized_documents)
         return object()
 
-    monkeypatch.setattr(
-        "src.indexing.indexing.BM25Okapi",
+    build_bm25(
+        chunks,
+        tmp_path / "index.pkl",
+        Indexer.tokenize,
         capture_documents,
     )
-    Indexer(
-        project_root=tmp_path,
-        corpus_docs_root=tmp_path,
-        corpus_code_root=tmp_path,
-        chunks_file=tmp_path / "chunks.jsonl",
-        index_file=tmp_path / "index.pkl",
-        vector_index_file=tmp_path / "vector_db",
-    )._build_bm25(chunks)
     return documents
 
 
@@ -199,17 +194,31 @@ def test_incremental_build_skips_unchanged_corpus(tmp_path: Path, monkeypatch: p
     manifest_file.write_text(
         json.dumps({
             "version": 2,
+            "mode": "lexical",
             "max_chunk_size": 2000,
             "source_files": indexer._scan_corpus(),
         }),
         encoding="utf-8",
     )
 
-    def reject_build(chunks: list[Chunk]) -> dict[str, object]:
+    def reject_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
         del chunks
+        del index_file
+        del tokenize
         raise AssertionError("BM25 should not rebuild when sources are unchanged")
 
-    monkeypatch.setattr(indexer, "_build_bm25", reject_build)
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        reject_build,
+    )
+    monkeypatch.setattr(
+        "src.indexing.indexing.validate_bm25_index",
+        lambda index_file: True,
+    )
 
     assert indexer.build() == 1
 
@@ -246,7 +255,12 @@ def test_incremental_build_rechunks_when_max_chunk_size_changes(
         max_chunk_size=1000,
     )
     manifest_file.write_text(
-        json.dumps(indexer._scan_corpus()),
+        json.dumps({
+            "version": 2,
+            "mode": "lexical",
+            "max_chunk_size": 1000,
+            "source_files": indexer._scan_corpus(),
+        }),
         encoding="utf-8",
     )
     indexer = Indexer(
@@ -261,19 +275,109 @@ def test_incremental_build_rechunks_when_max_chunk_size_changes(
 
     build_count = 0
 
-    def capture_build(chunks: list[Chunk]) -> dict[str, object]:
+    def capture_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
+        del index_file
+        del tokenize
         nonlocal build_count
         build_count += 1
         assert len(chunks) == 1
         return {}
 
-    monkeypatch.setattr(indexer, "_build_bm25", capture_build)
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        capture_build,
+    )
+    monkeypatch.setattr(
+        "src.indexing.indexing.validate_bm25_index",
+        lambda index_file: True,
+    )
 
     assert indexer.build() == 1
     assert build_count == 1
 
     assert indexer.build() == 1
     assert build_count == 1
+
+
+def test_incremental_build_rebuilds_when_mode_changes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    source = code_root / "model.py"
+    source.write_text("def model():\n    return 1\n", encoding="utf-8")
+
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    vector_index_file = tmp_path / "vector_db"
+    manifest_file = tmp_path / "index_manifest.json"
+    chunk = _chunk(
+        "def model():\n    return 1\n",
+        CodeChunk(name="model", type="function", signature="def model()"),
+        file_path="vllm/model.py",
+    )
+    chunks_file.write_text(chunk.model_dump_json() + "\n", encoding="utf-8")
+    index_file.write_bytes(b"existing-index")
+    vector_index_file.mkdir()
+
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        vector_index_file=vector_index_file,
+        manifest_file=manifest_file,
+        mode=RagMode.LEXICAL,
+    )
+    manifest_file.write_text(
+        json.dumps({
+            "version": 2,
+            "mode": "lexical",
+            "max_chunk_size": 2000,
+            "source_files": indexer._scan_corpus(),
+        }),
+        encoding="utf-8",
+    )
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        vector_index_file=vector_index_file,
+        manifest_file=manifest_file,
+        mode=RagMode.SEMANTIC,
+    )
+
+    rebuilt = False
+
+    def capture_build(
+        chunks: list[Chunk],
+        vector_path: Path | None,
+    ) -> None:
+        nonlocal rebuilt
+        rebuilt = True
+        assert len(chunks) == 1
+        assert vector_path == vector_index_file
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_vector_index",
+        capture_build,
+    )
+
+    assert indexer.build() == 1
+    assert rebuilt
+    assert json.loads(manifest_file.read_text(encoding="utf-8"))["mode"] == (
+        "semantic"
+    )
 
 
 def test_incremental_build_rechunks_only_changed_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -304,6 +408,7 @@ def test_incremental_build_rechunks_only_changed_file(tmp_path: Path, monkeypatc
     manifest_file.write_text(
         json.dumps({
             "version": 2,
+            "mode": "lexical",
             "max_chunk_size": 2000,
             "source_files": previous_manifest,
         }),
@@ -328,11 +433,20 @@ def test_incremental_build_rechunks_only_changed_file(tmp_path: Path, monkeypatc
 
     captured: list[Chunk] = []
 
-    def capture_build(chunks: list[Chunk]) -> dict[str, object]:
+    def capture_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
+        del index_file
+        del tokenize
         captured.extend(chunks)
         return {}
 
-    monkeypatch.setattr(indexer, "_build_bm25", capture_build)
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        capture_build,
+    )
 
     count = indexer.build()
 
@@ -343,6 +457,403 @@ def test_incremental_build_rechunks_only_changed_file(tmp_path: Path, monkeypatc
         "vllm/changed.py",
     }
     assert len([chunk for chunk in captured if chunk.file_path == "vllm/changed.py"]) > 0
+
+
+def test_incremental_build_rechunks_changed_markdown_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    docs_root = tmp_path / "docs"
+    code_root = tmp_path / "vllm"
+    docs_root.mkdir()
+    code_root.mkdir()
+    source = docs_root / "guide.md"
+    source.write_text("# New heading\nNew content.", encoding="utf-8")
+
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+    )
+    previous_manifest = indexer._scan_corpus()
+    previous_manifest["docs/guide.md"] = "old-digest"
+    manifest_file.write_text(
+        json.dumps({
+            "version": 2,
+            "mode": "lexical",
+            "max_chunk_size": 2000,
+            "source_files": previous_manifest,
+        }),
+        encoding="utf-8",
+    )
+    chunks_file.write_text(
+        _chunk(
+            "# Old heading\nOld content.",
+            MarkdownChunk(
+                title="Old heading",
+                level=1,
+                start_line=1,
+                end_line=2,
+            ),
+            file_path="docs/guide.md",
+        ).model_dump_json()
+        + "\n",
+        encoding="utf-8",
+    )
+
+    captured: list[Chunk] = []
+
+    def capture_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
+        del index_file
+        del tokenize
+        captured.extend(chunks)
+        return {}
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        capture_build,
+    )
+
+    assert indexer.build() == 1
+    assert captured[0].content == "# New heading\nNew content."
+    assert captured[0].metadata.title == "New heading"
+
+
+def test_incremental_build_adds_and_deletes_file_chunks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    kept_source = code_root / "kept.py"
+    kept_source.write_text("def kept():\n    return 1\n", encoding="utf-8")
+    added_source = code_root / "added.py"
+    added_source.write_text("def added():\n    return 2\n", encoding="utf-8")
+
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+    )
+    previous_manifest = indexer._scan_corpus()
+    del previous_manifest["vllm/added.py"]
+    previous_manifest["vllm/deleted.py"] = "deleted-digest"
+    manifest_file.write_text(
+        json.dumps({
+            "version": 2,
+            "mode": "lexical",
+            "max_chunk_size": 2000,
+            "source_files": previous_manifest,
+        }),
+        encoding="utf-8",
+    )
+    chunks_file.write_text(
+        _chunk(
+            "def kept():\n    return 1\n",
+            CodeChunk(name="kept", type="function", signature="def kept()"),
+            file_path="vllm/kept.py",
+        ).model_dump_json()
+        + "\n"
+        + _chunk(
+            "def deleted():\n    return 0\n",
+            CodeChunk(
+                name="deleted",
+                type="function",
+                signature="def deleted()",
+            ),
+            file_path="vllm/deleted.py",
+        ).model_dump_json()
+        + "\n",
+        encoding="utf-8",
+    )
+
+    captured: list[Chunk] = []
+
+    def capture_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
+        del index_file
+        del tokenize
+        captured.extend(chunks)
+        return {}
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        capture_build,
+    )
+
+    assert indexer.build() == 2
+    assert {chunk.file_path for chunk in captured} == {
+        "vllm/kept.py",
+        "vllm/added.py",
+    }
+
+
+def test_corrupt_manifest_triggers_full_rebuild(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    (code_root / "model.py").write_text(
+        "def model():\n    return 1\n",
+        encoding="utf-8",
+    )
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    manifest_file.write_text("{broken json", encoding="utf-8")
+
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+    )
+    rebuilt = False
+
+    def capture_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
+        nonlocal rebuilt
+        del index_file
+        del tokenize
+        rebuilt = True
+        assert len(chunks) == 1
+        return {}
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        capture_build,
+    )
+
+    assert indexer.build() == 1
+    assert rebuilt
+
+
+@pytest.mark.parametrize("index_contents", [None, b"corrupt"])
+def test_corrupt_or_missing_bm25_index_triggers_rebuild(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    index_contents: bytes | None,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    (code_root / "model.py").write_text(
+        "def model():\n    return 1\n",
+        encoding="utf-8",
+    )
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+    )
+    manifest_file.write_text(
+        json.dumps({
+            "version": 2,
+            "mode": "lexical",
+            "max_chunk_size": 2000,
+            "source_files": indexer._scan_corpus(),
+        }),
+        encoding="utf-8",
+    )
+    chunks_file.write_text(
+        _chunk(
+            "def model():\n    return 1\n",
+            CodeChunk(name="model", type="function", signature="def model()"),
+            file_path="vllm/model.py",
+        ).model_dump_json()
+        + "\n",
+        encoding="utf-8",
+    )
+    if index_contents is not None:
+        index_file.write_bytes(index_contents)
+
+    rebuilt = False
+
+    def capture_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
+        nonlocal rebuilt
+        del index_file
+        del tokenize
+        rebuilt = True
+        assert len(chunks) == 1
+        return {}
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        capture_build,
+    )
+
+    assert indexer.build() == 1
+    assert rebuilt
+
+
+def test_corrupt_vector_index_triggers_rebuild(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    (code_root / "model.py").write_text(
+        "def model():\n    return 1\n",
+        encoding="utf-8",
+    )
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    vector_index_file = tmp_path / "vector_db"
+    manifest_file = tmp_path / "index_manifest.json"
+    vector_index_file.mkdir()
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        vector_index_file=vector_index_file,
+        manifest_file=manifest_file,
+        mode=RagMode.SEMANTIC,
+    )
+    manifest_file.write_text(
+        json.dumps({
+            "version": 2,
+            "mode": "semantic",
+            "max_chunk_size": 2000,
+            "source_files": indexer._scan_corpus(),
+        }),
+        encoding="utf-8",
+    )
+    chunks_file.write_text(
+        _chunk(
+            "def model():\n    return 1\n",
+            CodeChunk(name="model", type="function", signature="def model()"),
+            file_path="vllm/model.py",
+        ).model_dump_json()
+        + "\n",
+        encoding="utf-8",
+    )
+
+    rebuilt = False
+
+    def capture_build(
+        chunks: list[Chunk],
+        vector_path: Path | None,
+    ) -> None:
+        nonlocal rebuilt
+        rebuilt = True
+        assert len(chunks) == 1
+        assert vector_path == vector_index_file
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_vector_index",
+        capture_build,
+    )
+
+    assert indexer.build() == 1
+    assert rebuilt
+
+
+def test_failed_index_build_does_not_update_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    source = code_root / "model.py"
+    source.write_text("def model():\n    return 1\n", encoding="utf-8")
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    manifest_file = tmp_path / "index_manifest.json"
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        manifest_file=manifest_file,
+    )
+    previous_manifest = {
+        "version": 2,
+        "mode": "lexical",
+        "max_chunk_size": 2000,
+        "source_files": {"vllm/model.py": "old-digest"},
+    }
+    manifest_file.write_text(
+        json.dumps(previous_manifest),
+        encoding="utf-8",
+    )
+    chunks_file.write_text(
+        _chunk(
+            "def model():\n    return 0\n",
+            CodeChunk(name="model", type="function", signature="def model()"),
+            file_path="vllm/model.py",
+        ).model_dump_json()
+        + "\n",
+        encoding="utf-8",
+    )
+
+    def fail_build(
+        chunks: list[Chunk],
+        index_file: Path,
+        tokenize: object,
+    ) -> dict[str, object]:
+        del chunks
+        del index_file
+        del tokenize
+        raise RuntimeError("index build failed")
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.build_bm25",
+        fail_build,
+    )
+
+    with pytest.raises(RuntimeError, match="index build failed"):
+        indexer.build()
+
+    assert json.loads(manifest_file.read_text(encoding="utf-8")) == (
+        previous_manifest
+    )
 
 
 def test_markdown_metadata_does_not_split_camel_case(

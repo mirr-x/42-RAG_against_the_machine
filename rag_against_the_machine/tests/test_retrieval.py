@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from rank_bm25 import BM25Okapi
 
+from src.indexing.index_lexical import build_bm25
 from src.indexing.indexing import Indexer
 from src.models import Chunk, CodeChunk, MarkdownChunk, MinimalSource, RagMode
 from src.retrieval.retrieval import Retriever
@@ -100,14 +101,11 @@ def _write_typed_index(path: Path) -> None:
             ),
         ),
     ]
-    index = Indexer(
-        project_root=path.parent,
-        corpus_docs_root=path.parent,
-        corpus_code_root=path.parent,
-        chunks_file=path.parent / "chunks.jsonl",
-        index_file=path,
-        vector_index_file=path.parent / "vector_db",
-    )._build_bm25(chunks)
+    index = build_bm25(
+        chunks,
+        path,
+        Indexer.tokenize,
+    )
     with path.open("wb") as file:
         pickle.dump(index, file)
 

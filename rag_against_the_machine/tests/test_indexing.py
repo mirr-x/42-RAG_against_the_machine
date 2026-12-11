@@ -792,6 +792,116 @@ def test_corrupt_vector_index_triggers_rebuild(
     assert rebuilt
 
 
+def test_incremental_vector_update_replaces_only_affected_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    code_root = tmp_path / "vllm"
+    docs_root = tmp_path / "docs"
+    code_root.mkdir()
+    docs_root.mkdir()
+    changed_source = code_root / "changed.py"
+    changed_source.write_text(
+        "def changed():\n    return 2\n",
+        encoding="utf-8",
+    )
+    unchanged_source = code_root / "unchanged.py"
+    unchanged_source.write_text(
+        "def unchanged():\n    return 1\n",
+        encoding="utf-8",
+    )
+    chunks_file = tmp_path / "chunks.jsonl"
+    index_file = tmp_path / "bm25.pkl"
+    vector_index_file = tmp_path / "vector_db"
+    manifest_file = tmp_path / "index_manifest.json"
+    vector_index_file.mkdir()
+    indexer = Indexer(
+        project_root=tmp_path,
+        corpus_docs_root=Path("docs"),
+        corpus_code_root=Path("vllm"),
+        chunks_file=chunks_file,
+        index_file=index_file,
+        vector_index_file=vector_index_file,
+        manifest_file=manifest_file,
+        mode=RagMode.SEMANTIC,
+    )
+    previous_manifest = indexer._scan_corpus()
+    previous_manifest["vllm/changed.py"] = "old-digest"
+    previous_manifest["vllm/deleted.py"] = "deleted-digest"
+    manifest_file.write_text(
+        json.dumps({
+            "version": 2,
+            "mode": "semantic",
+            "max_chunk_size": 2000,
+            "source_files": previous_manifest,
+        }),
+        encoding="utf-8",
+    )
+    chunks_file.write_text(
+        _chunk(
+            "def unchanged():\n    return 1\n",
+            CodeChunk(
+                name="unchanged",
+                type="function",
+                signature="def unchanged()",
+            ),
+            file_path="vllm/unchanged.py",
+        ).model_dump_json()
+        + "\n"
+        + _chunk(
+            "def changed():\n    return 0\n",
+            CodeChunk(
+                name="changed",
+                type="function",
+                signature="def changed()",
+            ),
+            file_path="vllm/changed.py",
+        ).model_dump_json()
+        + "\n"
+        + _chunk(
+            "def deleted():\n    return 0\n",
+            CodeChunk(
+                name="deleted",
+                type="function",
+                signature="def deleted()",
+            ),
+            file_path="vllm/deleted.py",
+        ).model_dump_json()
+        + "\n",
+        encoding="utf-8",
+    )
+
+    updated_chunks: list[Chunk] = []
+    affected_paths: set[str] = set()
+
+    def capture_update(
+        chunks: list[Chunk],
+        vector_path: Path | None,
+        file_paths: set[str],
+    ) -> None:
+        updated_chunks.extend(chunks)
+        assert vector_path == vector_index_file
+        affected_paths.update(file_paths)
+
+    monkeypatch.setattr(
+        "src.indexing.indexing.validate_vector_index",
+        lambda vector_path: True,
+    )
+    monkeypatch.setattr(
+        "src.indexing.indexing.update_vector_index",
+        capture_update,
+    )
+
+    assert indexer.build() == 2
+    assert [chunk.file_path for chunk in updated_chunks] == [
+        "vllm/changed.py"
+    ]
+    assert affected_paths == {
+        "vllm/changed.py",
+        "vllm/deleted.py",
+    }
+
+
 def test_failed_index_build_does_not_update_manifest(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

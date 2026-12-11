@@ -66,6 +66,28 @@ class VectorDatabase:
                 f"Failed to add records to table '{table_name}': {error}"
             ) from error
 
+    def delete_records(
+        self,
+        table_name: str,
+        file_paths: set[str],
+    ) -> None:
+        """Delete records belonging to the given source files."""
+        if not table_name.strip():
+            raise ValueError("Table name cannot be empty.")
+        if not file_paths:
+            return
+
+        table = self.db.open_table(table_name)
+        try:
+            for file_path in sorted(file_paths):
+                escaped_path = file_path.replace("'", "''")
+                table.delete(f"file_path = '{escaped_path}'")
+        except ValueError as error:
+            raise ValueError(
+                f"Failed to delete records from table '{table_name}': "
+                f"{error}"
+            ) from error
+
     def search(
         self,
         table_name: str,

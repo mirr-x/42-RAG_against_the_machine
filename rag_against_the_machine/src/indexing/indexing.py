@@ -10,7 +10,11 @@ from src.chunking.python import chunk_python_file
 from src.models import RagMode
 
 from .index_lexical import build_bm25, validate_bm25_index
-from .index_vector import build_vector_index, validate_vector_index
+from .index_vector import (
+    build_vector_index,
+    update_vector_index,
+    validate_vector_index,
+)
 from .manifest import load_manifest, save_manifest
 from .utilities_chunks import load_chunks, write_chunks
 
@@ -158,8 +162,20 @@ class Indexer:
             if previous_manifest.get(path) != digest
         }
         deleted_files = set(previous_manifest) - set(current_manifest)
+        affected_files = changed_files | deleted_files
+        full_chunk_rebuild = (
+            not previous_manifest or not self.chunks_file.is_file()
+        )
+        full_vector_rebuild = (
+            self.mode in (RagMode.SEMANTIC, RagMode.HYBRID)
+            and (
+                full_chunk_rebuild
+                or self.vector_index_file is None
+                or not validate_vector_index(self.vector_index_file)
+            )
+        )
 
-        if not previous_manifest or not self.chunks_file.is_file():
+        if full_chunk_rebuild:
             Chunking(
                 project_root=self.project_root,
                 corpus_docs_root=self.corpus_docs_root,
@@ -204,7 +220,18 @@ class Indexer:
                 self.tokenize,
             )
         elif self.mode == RagMode.SEMANTIC:
-            build_vector_index(chunks, self.vector_index_file)
+            if full_vector_rebuild:
+                build_vector_index(chunks, self.vector_index_file)
+            else:
+                update_vector_index(
+                    [
+                        chunk
+                        for chunk in chunks
+                        if chunk.file_path in changed_files
+                    ],
+                    self.vector_index_file,
+                    affected_files,
+                )
             print(
                 "SEMANTIC Ingestion completed. "
                 f"Indexed {len(chunks)} chunks under "
@@ -216,7 +243,18 @@ class Indexer:
                 self.index_file,
                 self.tokenize,
             )
-            build_vector_index(chunks, self.vector_index_file)
+            if full_vector_rebuild:
+                build_vector_index(chunks, self.vector_index_file)
+            else:
+                update_vector_index(
+                    [
+                        chunk
+                        for chunk in chunks
+                        if chunk.file_path in changed_files
+                    ],
+                    self.vector_index_file,
+                    affected_files,
+                )
             print(
                 "HYBRID Ingestion completed. "
                 f"Indexed {len(chunks)} chunks under "

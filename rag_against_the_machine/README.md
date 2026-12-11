@@ -184,7 +184,8 @@ Both result files were accepted as valid.
 - The answer model is loaded once for batch generation.
 - Incremental indexing stores SHA-256 file hashes in
   `data/processed/index_manifest.json`; changed files are rechunked and deleted
-  files are removed before the indexes are rebuilt.
+  files are removed. BM25 is rebuilt from the merged chunk set, while vector
+  records for changed or deleted files are replaced incrementally.
 - Local evaluation is separate from Moulinette, which remains the authority for
   official retrieval scores.
 

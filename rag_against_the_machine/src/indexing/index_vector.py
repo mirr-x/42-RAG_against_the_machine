@@ -5,6 +5,8 @@ from pathlib import Path
 from src.models import Chunk
 from src.vectorstore.db import VectorDatabase
 
+from src.embeddings.embedder import Embedder
+
 from .index_lexical import build_search_document
 
 
@@ -48,8 +50,6 @@ def build_vector_index(
     if vector_index_file is None:
         raise ValueError("Vector index file is not configured.")
 
-    from src.embeddings.embedder import Embedder
-
     vector_db = VectorDatabase(db_path=str(vector_index_file))
     embedder = Embedder()
     texts = [build_search_document(chunk) for chunk in chunks]
@@ -71,8 +71,6 @@ def update_vector_index(
     """Replace vector records only for affected source files."""
     if vector_index_file is None:
         raise ValueError("Vector index file is not configured.")
-
-    from src.embeddings.embedder import Embedder
 
     vector_db = VectorDatabase(db_path=str(vector_index_file))
     records: list[dict[str, object]] = []

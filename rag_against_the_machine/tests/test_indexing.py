@@ -884,7 +884,7 @@ def test_incremental_vector_update_replaces_only_affected_files(
         affected_paths.update(file_paths)
 
     monkeypatch.setattr(
-        "src.indexing.indexing.validate_vector_index",
+        "src.indexing.manifest.validate_vector_index",
         lambda vector_path: True,
     )
     monkeypatch.setattr(

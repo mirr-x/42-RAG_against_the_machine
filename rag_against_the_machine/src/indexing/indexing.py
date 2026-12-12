@@ -15,7 +15,7 @@ from .index_vector import (
     update_vector_index,
     validate_vector_index,
 )
-from .manifest import load_manifest, save_manifest
+from .manifest import get_manifest_changes, load_manifest, save_manifest
 from .utilities_chunks import load_chunks, write_chunks
 
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_]+")
@@ -156,27 +156,20 @@ class Indexer:
             )
             return len(chunks)
 
-        changed_files = {
-            path
-            for path, digest in current_manifest.items()
-            if previous_manifest.get(path) != digest
-        }
-        deleted_files = set(previous_manifest) - set(current_manifest)
-        affected_files = changed_files | deleted_files
-        full_chunk_rebuild = (
-            not previous_manifest or not self.chunks_file.is_file()
+        manifest_changes = get_manifest_changes(
+            current_manifest,
+            previous_manifest,
+            self.chunks_file,
+            self.mode,
+            self.vector_index_file,
         )
-        full_vector_rebuild = (
-            self.mode in (RagMode.SEMANTIC, RagMode.HYBRID)
-            and (
-                full_chunk_rebuild
-                or self.vector_index_file is None
-                or not validate_vector_index(self.vector_index_file)
-            )
-        )
+        changed_files = manifest_changes.changed_files
+        affected_files = manifest_changes.affected_files
+        full_chunk_rebuild = manifest_changes.full_chunk_rebuild
+        full_vector_rebuild = manifest_changes.full_vector_rebuild
 
         if full_chunk_rebuild:
-            Chunking(
+            chunks = Chunking(
                 project_root=self.project_root,
                 corpus_docs_root=self.corpus_docs_root,
                 corpus_code_root=self.corpus_code_root,
@@ -184,12 +177,12 @@ class Indexer:
                 max_chunk_size=self.max_chunk_size,
             ).run()
         else:
-            unaffected_chunks = [
-                chunk
-                for chunk in load_chunks(self.chunks_file)
-                if chunk.file_path not in changed_files
-                and chunk.file_path not in deleted_files
-            ]
+            unaffected_chunks = list(
+                filter(
+                    lambda c: c.file_path not in affected_files,
+                    load_chunks(self.chunks_file)
+                )
+            )
             for relative_path in sorted(changed_files):
                 source_path = self.project_root / relative_path
                 if relative_path.endswith(".py"):
@@ -211,8 +204,11 @@ class Indexer:
                         )
                     )
             write_chunks(self.chunks_file, unaffected_chunks)
+            chunks = unaffected_chunks
 
-        chunks = load_chunks(self.chunks_file)
+        if not chunks:
+            raise ValueError(f"Chunks file is empty: '{self.chunks_file}'.")
+
         if self.mode == RagMode.LEXICAL:
             build_bm25(
                 chunks,
@@ -224,11 +220,12 @@ class Indexer:
                 build_vector_index(chunks, self.vector_index_file)
             else:
                 update_vector_index(
-                    [
-                        chunk
-                        for chunk in chunks
-                        if chunk.file_path in changed_files
-                    ],
+                    list(
+                        filter(
+                            lambda chunk: chunk.file_path in changed_files,
+                            chunks,
+                        )
+                    ),
                     self.vector_index_file,
                     affected_files,
                 )
@@ -247,11 +244,12 @@ class Indexer:
                 build_vector_index(chunks, self.vector_index_file)
             else:
                 update_vector_index(
-                    [
-                        chunk
-                        for chunk in chunks
-                        if chunk.file_path in changed_files
-                    ],
+                    list(
+                        filter(
+                            lambda chunk: chunk.file_path in changed_files,
+                            chunks,
+                        )
+                    ),
                     self.vector_index_file,
                     affected_files,
                 )

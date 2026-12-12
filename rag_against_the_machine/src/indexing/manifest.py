@@ -1,11 +1,53 @@
 """Load and persist incremental indexing state."""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from src.models import RagMode
 
+from .index_vector import validate_vector_index
+
 MANIFEST_VERSION = 2
+
+
+@dataclass(frozen=True)
+class ManifestChanges:
+    changed_files: set[str]
+    affected_files: set[str]
+    full_chunk_rebuild: bool
+    full_vector_rebuild: bool
+
+
+def get_manifest_changes(
+    current_manifest: dict[str, str],
+    previous_manifest: dict[str, str],
+    chunks_file: Path,
+    mode: RagMode,
+    vector_index_file: Path | None,
+) -> ManifestChanges:
+    """Compare source manifests and determine which indexes need rebuilding."""
+    changed_files = {
+        path
+        for path, digest in current_manifest.items()
+        if previous_manifest.get(path) != digest
+    }
+    deleted_files = set(previous_manifest) - set(current_manifest)
+    full_chunk_rebuild = not previous_manifest or not chunks_file.is_file()
+    full_vector_rebuild = (
+        mode in (RagMode.SEMANTIC, RagMode.HYBRID)
+        and (
+            full_chunk_rebuild
+            or vector_index_file is None
+            or not validate_vector_index(vector_index_file)
+        )
+    )
+    return ManifestChanges(
+        changed_files=changed_files,
+        affected_files=changed_files | deleted_files,
+        full_chunk_rebuild=full_chunk_rebuild,
+        full_vector_rebuild=full_vector_rebuild,
+    )
 
 
 def load_manifest(

@@ -11,7 +11,7 @@ from rank_bm25 import BM25Okapi
 from src.indexing.index_lexical import build_bm25
 from src.indexing.indexing import Indexer
 from src.models import Chunk, CodeChunk, MarkdownChunk, MinimalSource, RagMode
-from src.retrieval.retrieval import Retriever
+from src.retrieval import Retriever
 
 
 def _write_index(path: Path) -> None:

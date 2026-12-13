@@ -1,37 +1,38 @@
-""" CLI for the RAG system """
+"""CLI for the RAG system"""
 
 import json
 import sys
 import uuid
 from pathlib import Path
 from time import perf_counter
-from typing import List, Literal
+from typing import Literal
 
 from src.config import (
+    BM25_INDEX_FILE,
     CHUNKS_FILE,
     CORPUS_CODE_ROOT,
     CORPUS_DOCS_ROOT,
-    BM25_INDEX_FILE,
-    VECTOR_INDEX_FILE,
     INDEX_MANIFEST_FILE,
     ROOT,
+    VECTOR_INDEX_FILE,
 )
 from src.evaluation.evaluation import evaluate as _evaluate
 from src.generation.generation import Generation
-from src.retrieval import Retriever
+from src.generation.llm import LLM
 from src.indexing.indexing import Indexer
 from src.models import (
     Chunk,
-    RagMode,
     MinimalSearchResults,
     MinimalSource,
+    RagMode,
     StudentSearchResults,
 )
-from src.generation.llm import LLM
+from src.retrieval import Retriever
 
 
 class CLI:
-    """ CLI for the RAG system """
+    """CLI for the RAG system"""
+
     def evaluate(
         self,
         student_search_results_path: str,
@@ -48,7 +49,7 @@ class CLI:
         max_chunk_size: int = 2000,
         mode: str = "lexical",
     ) -> None:
-        """ Index the documentation and code corpus """
+        """Index the documentation and code corpus"""
         try:
             mode_enum = RagMode(mode)
         except ValueError as exc:
@@ -66,7 +67,7 @@ class CLI:
             vector_index_file=VECTOR_INDEX_FILE,
             manifest_file=INDEX_MANIFEST_FILE,
             mode=mode_enum,
-            max_chunk_size=max_chunk_size
+            max_chunk_size=max_chunk_size,
         ).build()
 
     def search(self, query: str, k: int = 5, mode: str = "lexical") -> None:
@@ -82,19 +83,17 @@ class CLI:
         retriever = Retriever(
             bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
-            mode=mode_enum
+            mode=mode_enum,
         )
-        results: List[MinimalSource] = retriever.query(
-            query,
-            k,
-            MinimalSource
-        )
+        results: list[MinimalSource] = retriever.query(query, k, MinimalSource)
         output = StudentSearchResults(
-            search_results=[MinimalSearchResults(
-                question_id=str(uuid.uuid4()),
-                question=query,
-                retrieved_sources=results,
-            )],
+            search_results=[
+                MinimalSearchResults(
+                    question_id=str(uuid.uuid4()),
+                    question=query,
+                    retrieved_sources=results,
+                )
+            ],
             k=k,
         )
         print(json.dumps(output.model_dump(), ensure_ascii=False, indent=4))
@@ -107,7 +106,7 @@ class CLI:
         mode: str = "lexical",
         chunk_type: Literal["code", "markdown"] | None = None,
     ) -> None:
-        """ Answer questions from a dataset and save the results to a file """
+        """Answer questions from a dataset and save the results to a file"""
         dataset_path_obj: Path = Path(dataset_path)
         save_directory_obj: Path = Path(save_directory)
         try:
@@ -119,17 +118,18 @@ class CLI:
             ) from exc
 
         print(
-            'Saved student_search_results to ',
+            "Saved student_search_results to ",
             Retriever(
                 bm25_index_file=BM25_INDEX_FILE,
                 vector_index_file=VECTOR_INDEX_FILE,
-                mode=mode_enum
+                mode=mode_enum,
             ).query_batch(
                 dataset_path=dataset_path_obj,
                 save_directory=save_directory_obj,
                 k=k,
                 chunk_type=chunk_type,
-            ))
+            ),
+        )
 
     def answer(
         self,
@@ -148,22 +148,14 @@ class CLI:
                 f"Valid modes are: {[m.value for m in RagMode]}"
             ) from exc
 
-        sources: List[Chunk] = Retriever(
+        sources: list[Chunk] = Retriever(
             bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
-            mode=mode_enum
-        ).query(
-            question,
-            k,
-            Chunk,
-            chunk_type=context
-        )
+            mode=mode_enum,
+        ).query(question, k, Chunk, chunk_type=context)
         qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
         generation = Generation(llm=qwen_llm)
-        answer = generation.generate(
-            question=question,
-            retrieved_sources=sources
-        )
+        answer = generation.generate(question=question, retrieved_sources=sources)
         print(json.dumps(answer.model_dump(), ensure_ascii=False, indent=4))
         print(
             f"Time: {perf_counter() - start_time:.2f} seconds",
@@ -193,17 +185,17 @@ class CLI:
         retriever = Retriever(
             bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
-            mode=mode_enum
+            mode=mode_enum,
         )
         qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
         generation = Generation(llm=qwen_llm)
         print(
-            'Saved student_search_results_and_answer to ',
+            "Saved student_search_results_and_answer to ",
             generation.generate_batch(
                 dataset_path=dataset_path,
                 save_directory=save_directory_path,
                 retriever=retriever,
-                k=k
-            )
+                k=k,
+            ),
         )
         print(f"Time: {perf_counter() - start_time:.2f} seconds")

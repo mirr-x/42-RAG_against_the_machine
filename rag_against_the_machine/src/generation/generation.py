@@ -24,7 +24,7 @@ from src.generation.llm import (
     MAX_CONTEXT_TOKENS,
     MAX_NEW_TOKENS,
 )
-from src.retrieval.retrieval import Retriever
+from src.retrieval import Retriever
 
 
 class Generation:

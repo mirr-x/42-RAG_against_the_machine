@@ -18,7 +18,7 @@ from src.config import (
 )
 from src.evaluation.evaluation import evaluate as _evaluate
 from src.generation.generation import Generation
-from src.retrieval.retrieval import Retriever
+from src.retrieval import Retriever
 from src.indexing.indexing import Indexer
 from src.models import (
     Chunk,

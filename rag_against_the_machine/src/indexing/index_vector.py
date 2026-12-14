@@ -1,24 +1,62 @@
 """Build and persist semantic vector indexes."""
 
 from pathlib import Path
+from hashlib import sha256
 
 from src.models import Chunk
-from src.vectorstore.db import VectorDatabase
+from src.vectorstore.db import Record, VectorDatabase
 
 from src.embeddings.embedder import Embedder
 
 from .index_lexical import build_search_document
 
 
+
 def _build_records(
     chunks: list[Chunk],
-    embeddings: list[list[float]],
-) -> list[dict[str, object]]:
+    embedder: Embedder,
+    vector_db: VectorDatabase,
+) -> list[Record]:
     """Convert chunks and embeddings into vector records."""
+    hash_text_map = {}
+    chunk_hashes = []
+
+    for chunk in chunks:
+        text = build_search_document(chunk)
+        hash_ = sha256(
+            f'{embedder.model_name}::{text}'.encode('utf-8')
+        ).hexdigest()
+
+        hash_text_map[hash_] = text
+        chunk_hashes.append(hash_)
+
+    existing_records = vector_db.get_records_by_hashes(
+        table_name="chunks",
+        chunk_hashes=hash_text_map.keys(),
+    )
+
+    missing_hashes = [
+        h for h in hash_text_map if h not in existing_records
+    ]
+
+    new_embeddings = embedder.embed_many(
+        [hash_text_map[h] for h in missing_hashes],
+        show_progress_bar=True,
+    ) if missing_hashes else []
+
+    hash_embeddings = {}
+
+    for h, record in existing_records.items():
+        hash_embeddings[h] = record["vector"]
+
+    for h, embedding in zip(missing_hashes, new_embeddings):
+        hash_embeddings[h] = embedding
+
     return [
         {
             "id": chunk.id,
-            "vector": embedding,
+            "chunk_hash": h,
+            "vector": hash_embeddings[h],
             "content": chunk.content,
             "file_path": chunk.file_path,
             "chunk_type": chunk.chunk_type,
@@ -26,7 +64,7 @@ def _build_records(
             "last_character_index": chunk.last_character_index,
             "metadata": chunk.metadata.model_dump(),
         }
-        for chunk, embedding in zip(chunks, embeddings)
+        for chunk, h in zip(chunks, chunk_hashes)
     ]
 
 
@@ -52,10 +90,7 @@ def build_vector_index(
 
     vector_db = VectorDatabase(db_path=str(vector_index_file))
     embedder = Embedder()
-    texts = [build_search_document(chunk) for chunk in chunks]
-    embeddings = embedder.embed_many(texts, show_progress_bar=True)
-
-    records = _build_records(chunks, embeddings)
+    records = _build_records(chunks, embedder, vector_db)
     vector_db.create_table(
         table_name="chunks",
         records=records,
@@ -73,12 +108,10 @@ def update_vector_index(
         raise ValueError("Vector index file is not configured.")
 
     vector_db = VectorDatabase(db_path=str(vector_index_file))
-    records: list[dict[str, object]] = []
+    records: list[Record] = []
     if chunks:
         embedder = Embedder()
-        texts = [build_search_document(chunk) for chunk in chunks]
-        embeddings = embedder.embed_many(texts, show_progress_bar=True)
-        records = _build_records(chunks, embeddings)
+        records = _build_records(chunks, embedder, vector_db)
 
     vector_db.delete_records("chunks", affected_file_paths)
     if records:

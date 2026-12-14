@@ -1,7 +1,21 @@
 """ Vector database implementation using LanceDB """
 
-from typing import List, Dict, Any
+from typing import Any, Dict, List, TypedDict, cast
+
 import lancedb
+
+
+class Record(TypedDict):
+    """A record in the vector database."""
+    id: str
+    chunk_hash: str
+    vector: List[float]
+    content: str
+    file_path: str
+    chunk_type: str
+    first_character_index: int
+    last_character_index: int
+    metadata: Dict[str, Any]
 
 
 class VectorDatabase:
@@ -16,7 +30,7 @@ class VectorDatabase:
     def create_table(
         self,
         table_name: str,
-        records: list,
+        records: List[Record],
         mode: str = "create",
     ) -> None:
         """
@@ -43,14 +57,14 @@ class VectorDatabase:
     def add_records(
         self,
         table_name: str,
-        records: List[Dict[str, Any]]
+        records: List[Record],
     ) -> None:
         """
         Add records to an existing table in the vector database.
 
         Args:
             table_name (str): Name of the table to add records to.
-            records (List[Dict[str, Any]]): List of records to add.
+            records (List[Record]): List of records to add.
         """
         if not table_name.strip():
             raise ValueError("Table name cannot be empty.")
@@ -93,7 +107,7 @@ class VectorDatabase:
         table_name: str,
         query_vector: List[float],
         top_k: int = 5
-    ) -> List[Dict[str, Any]]:
+    ) -> List[Record]:
         """Search a table for records nearest to the query vector.
 
         Args:
@@ -116,4 +130,36 @@ class VectorDatabase:
 
         table = self.db.open_table(table_name)
         results = table.search(query=query_vector).limit(top_k).to_list()
-        return results
+        return cast(List[Record], results)
+
+    def get_records_by_hashes(
+        self,
+        table_name: str,
+        chunk_hashes: List[str],
+    ) -> List[Record]:
+        """Retrieve records from a table by their chunk hashes.
+
+        Args:
+            table_name: Name of the vector table to query.
+            chunk_hashes: List of chunk hashes to retrieve records for.
+        """
+        if not table_name.strip():
+            raise ValueError("Table name cannot be empty.")
+
+        if not chunk_hashes:
+            raise ValueError("Chunk hashes list cannot be empty.")
+
+        try:
+            table = self.db.open_table(table_name)
+        except ValueError as error:
+            raise ValueError(
+                f"Failed to open table '{table_name}': {error}"
+            ) from error
+        formated_hash = ', '.join(map(lambda x: f"'{x}'", chunk_hashes))
+        results = (
+            table.search()
+            .where(f"chunk_hash IN ({formated_hash})")
+            .limit(len(chunk_hashes))
+            .to_list()
+        )
+        return cast(List[Record], results)

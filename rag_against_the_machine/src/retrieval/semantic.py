@@ -3,7 +3,7 @@
 from typing import Any, List
 
 from src.models import Chunk, CodeChunk, MarkdownChunk
-from src.vectorstore.db import VectorDatabase
+from src.vectorstore.db import Record, VectorDatabase
 
 
 class SemanticMixin:
@@ -12,7 +12,7 @@ class SemanticMixin:
     embedder: Any
     vector_db: VectorDatabase
 
-    def _vector_record_to_chunk(self, record: dict[str, Any]) -> Chunk:
+    def _vector_record_to_chunk(self, record: Record) -> Chunk:
         """Convert a vector database record into a validated chunk.
 
         Args:

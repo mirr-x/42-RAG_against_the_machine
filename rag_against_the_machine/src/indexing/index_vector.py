@@ -1,7 +1,7 @@
 """Build and persist semantic vector indexes."""
 
-from pathlib import Path
 from hashlib import sha256
+from pathlib import Path
 
 from src.models import Chunk
 from src.vectorstore.db import Record, VectorDatabase
@@ -9,7 +9,6 @@ from src.vectorstore.db import Record, VectorDatabase
 from src.embeddings.embedder import Embedder
 
 from .index_lexical import build_search_document
-
 
 
 def _build_records(
@@ -34,9 +33,12 @@ def _build_records(
         table_name="chunks",
         chunk_hashes=hash_text_map.keys(),
     )
+    existing_records_by_hash = {
+        record["chunk_hash"]: record for record in existing_records
+    }
 
     missing_hashes = [
-        h for h in hash_text_map if h not in existing_records
+        h for h in hash_text_map if h not in existing_records_by_hash
     ]
 
     new_embeddings = embedder.embed_many(
@@ -46,7 +48,7 @@ def _build_records(
 
     hash_embeddings = {}
 
-    for h, record in existing_records.items():
+    for h, record in existing_records_by_hash.items():
         hash_embeddings[h] = record["vector"]
 
     for h, embedding in zip(missing_hashes, new_embeddings):

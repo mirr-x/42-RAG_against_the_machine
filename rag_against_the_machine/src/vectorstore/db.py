@@ -1,5 +1,6 @@
 """ Vector database implementation using LanceDB """
 
+from collections.abc import Iterable
 from typing import Any, Dict, List, TypedDict, cast
 
 import lancedb
@@ -135,9 +136,9 @@ class VectorDatabase:
     def get_records_by_hashes(
         self,
         table_name: str,
-        chunk_hashes: List[str],
+        chunk_hashes: Iterable[str],
     ) -> List[Record]:
-        """Retrieve records from a table by their chunk hashes.
+        """Retrieve records matching the supplied chunk hashes.
 
         Args:
             table_name: Name of the vector table to query.
@@ -146,20 +147,16 @@ class VectorDatabase:
         if not table_name.strip():
             raise ValueError("Table name cannot be empty.")
 
-        if not chunk_hashes:
-            raise ValueError("Chunk hashes list cannot be empty.")
+        hashes = tuple(chunk_hashes)
+        if not hashes or not self.db.table_exists([table_name]):
+            return []
 
-        try:
-            table = self.db.open_table(table_name)
-        except ValueError as error:
-            raise ValueError(
-                f"Failed to open table '{table_name}': {error}"
-            ) from error
-        formated_hash = ', '.join(map(lambda x: f"'{x}'", chunk_hashes))
+        table = self.db.open_table(table_name)
+        formatted_hashes = ", ".join(f"'{hash_}'" for hash_ in hashes)
         results = (
             table.search()
-            .where(f"chunk_hash IN ({formated_hash})")
-            .limit(len(chunk_hashes))
+            .where(f"chunk_hash IN ({formatted_hashes})")
+            .limit(len(hashes))
             .to_list()
         )
         return cast(List[Record], results)

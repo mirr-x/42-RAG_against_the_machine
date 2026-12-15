@@ -1,13 +1,17 @@
 
+import sqlite3
 from pathlib import Path
-from src.cache.cache import Cache
+
+import pytest
+
+from src.cache.cache import SqlCache
 
 
 def test_different_mode_produces_different_fingerprint():
-    first = Cache._create_key_fingerprint(
+    first = SqlCache._create_key_fingerprint(
         "python", 5, "bm25", None, ()
     )
-    second = Cache._create_key_fingerprint(
+    second = SqlCache._create_key_fingerprint(
         "python", 5, "semantic", None, ()
     )
 
@@ -15,10 +19,10 @@ def test_different_mode_produces_different_fingerprint():
 
 
 def test_different_chunk_type_produces_different_fingerprint():
-    first = Cache._create_key_fingerprint(
+    first = SqlCache._create_key_fingerprint(
         "python", 5, "bm25", "code", ()
     )
-    second = Cache._create_key_fingerprint(
+    second = SqlCache._create_key_fingerprint(
         "python", 5, "bm25", "markdown", ()
     )
 
@@ -28,13 +32,13 @@ def test_file_change_produces_different_fingerprint(tmp_path):
     file = tmp_path / "index.pkl"
     file.write_text("old data")
 
-    first = Cache._create_key_fingerprint(
+    first = SqlCache._create_key_fingerprint(
         "python", 5, "bm25", None, (file,)
     )
 
     file.write_text("new data with more content")
 
-    second = Cache._create_key_fingerprint(
+    second = SqlCache._create_key_fingerprint(
         "python", 5, "bm25", None, (file,)
     )
 
@@ -48,16 +52,45 @@ def test_adding_file_to_directory_changes_fingerprint(tmp_path):
     first_file = directory / "index.pkl"
     first_file.write_text("index data")
 
-    first = Cache._create_key_fingerprint(
+    first = SqlCache._create_key_fingerprint(
         "python", 5, "bm25", None, (directory,)
     )
 
     second_file = directory / "vector.db"
     second_file.write_text("vector data")
 
-    second = Cache._create_key_fingerprint(
+    second = SqlCache._create_key_fingerprint(
         "python", 5, "bm25", None, (directory,)
     )
 
     assert first != second
 
+
+# ── _init_db tests ──
+
+
+def test_init_db_creates_committed_schema_idempotently(tmp_path: Path) -> None:
+    """_init_db creates the file, defines the schema, commits it, and is safe to re-run."""
+    db_path = tmp_path / "cache.db"
+
+    cache = SqlCache(db_path=db_path)
+    try:
+        assert db_path.exists()
+        assert isinstance(cache.conn, sqlite3.Connection)
+        
+        # Verify idempotency (calling again does not raise or duplicate)
+        cache._init_db()
+    finally:
+        cache.conn.close()
+
+    # Open a fresh connection to verify the table and columns were committed
+    with sqlite3.connect(db_path) as conn:
+        columns = {
+            row[1]: (row[2], row[5])  # {name: (type, is_primary_key)}
+            for row in conn.execute("PRAGMA table_info(cache)").fetchall()
+        }
+
+    assert columns == {
+        "cache_key": ("TEXT", 1),
+        "payload": ("TEXT", 0),
+    }

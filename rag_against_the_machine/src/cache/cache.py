@@ -2,12 +2,31 @@
 
 from hashlib import sha256
 from pathlib import Path
+import sqlite3
 import json
 
 
-class Cache:
-    def __init__(self):
-        self.cache = {}
+class SqlCache:
+    def __init__(self, db_path: Path | str = "data/cache.db"):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn: sqlite3.Connection | None = None
+        self._init_db()
+
+    def _init_db(self):
+        """Initialize the SQLite database and create the cache table if it doesn't exist."""
+        self.conn = sqlite3.connect(self.db_path)
+        cursor = self.conn.cursor()
+        try:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS cache (
+                    key TEXT PRIMARY KEY,
+                    payload TEXT
+                )
+            """)
+            self.conn.commit()
+        finally:
+            cursor.close()
 
     @staticmethod
     def _create_key_fingerprint(
@@ -64,20 +83,28 @@ class Cache:
 
 
 
-    def set(self, key, value):
-        """Store a value in the cache."""
-        self.cache[key] = value
+    # def set(self, key, value):
+    #     """Store a value in the cache."""
+    #     self.cache[key] = value
 
     def get(self, key):
         """Retrieve a value from the cache."""
-        return self.cache.get(key)
+        cursor = self.conn.cursor()
+        try:
+            cursor.execute(
+                "SELECT payload FROM cache WHERE key = ?",
+                (key)
+            )
+            return cursor.fetchone()
+        finally:
+            cursor.close()
 
-    def delete(self, key):
-        """Remove a value from the cache."""
-        if key in self.cache:
-            del self.cache[key]
+    # def delete(self, key):
+    #     """Remove a value from the cache."""
+    #     if key in self.cache:
+    #         del self.cache[key]
 
-    def clear(self):
-        """Clear the entire cache."""
-        self.cache.clear()
+    # def clear(self):
+    #     """Clear the entire cache."""
+    #     self.cache.clear()
 

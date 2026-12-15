@@ -5,12 +5,15 @@ from pathlib import Path
 import sqlite3
 import json
 
+TABLE_NAME = 'cache'
+KEY_COLUMN = 'key'
+DATA_COLUMN = 'data'
 
 class SqlCache:
     def __init__(self, db_path: Path | str = "data/cache.db"):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn: sqlite3.Connection | None = None
+        self.conn: sqlite3.Connection
         self._init_db()
 
     def _init_db(self):
@@ -18,10 +21,10 @@ class SqlCache:
         self.conn = sqlite3.connect(self.db_path)
         cursor = self.conn.cursor()
         try:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS cache (
-                    key TEXT PRIMARY KEY,
-                    payload TEXT
+            cursor.execute(f"""
+                CREATE TABLE IF NOT EXISTS {TABLE_NAME} (
+                    {KEY_COLUMN} TEXT PRIMARY KEY,
+                    {DATA_COLUMN} TEXT
                 )
             """)
             self.conn.commit()
@@ -81,30 +84,68 @@ class SqlCache:
         state_json = json.dumps(state, separators=(",", ":"), sort_keys=True)
         return sha256(state_json.encode('utf-8')).hexdigest()
 
+    def insert(self, key: str, value: str):
+        """Store a value in the cache."""
+        cursor = self.conn.cursor()
+        try:
+            cursor.execute(
+                f"""
+                INSERT INTO {TABLE_NAME} ({KEY_COLUMN}, {DATA_COLUMN})
+                VALUES (?, ?)
+                ON CONFLICT({KEY_COLUMN})
+                DO UPDATE SET {DATA_COLUMN} = excluded.{DATA_COLUMN}
+                """,
+                (key, value)
+            )
+            self.conn.commit()
+        finally:
+            cursor.close()
 
-
-    # def set(self, key, value):
-    #     """Store a value in the cache."""
-    #     self.cache[key] = value
-
-    def get(self, key):
+    def get(self, key: str) -> json | None:
         """Retrieve a value from the cache."""
         cursor = self.conn.cursor()
         try:
             cursor.execute(
-                "SELECT payload FROM cache WHERE key = ?",
-                (key)
+                f"SELECT {DATA_COLUMN} FROM {TABLE_NAME} WHERE {KEY_COLUMN} = ?",
+                (key,)
             )
-            return cursor.fetchone()
+            result = cursor.fetchone()
+            return json.loads(result[0]) if result else None  # CHECK IF  INEED IT  ??
         finally:
             cursor.close()
 
-    # def delete(self, key):
-    #     """Remove a value from the cache."""
-    #     if key in self.cache:
-    #         del self.cache[key]
+    def update(self, key, payload):
+        cursor = self.conn.cursor()
+        try:
+            cursor.execute(
+                f"UPDATE {TABLE_NAME} SET {DATA_COLUMN} = ? WHERE {KEY_COLUMN} = ?",
+                (payload, key,)
+            )
+            self.conn.commit()
+        finally:
+            cursor.close()
 
-    # def clear(self):
-    #     """Clear the entire cache."""
-    #     self.cache.clear()
+    def delete(self, key):
+        """Remove a value from the cache."""
+        cursor = self.conn.cursor()
+        try:
+            cursor.execute(
+                f"DELETE FROM {TABLE_NAME} WHERE {KEY_COLUMN} = ?",
+                (key,)
+            )
+            self.conn.commit()
+        finally:
+            cursor.close()
 
+    def clear(self):
+        """Clear the entire cache."""
+        cursor = self.conn.cursor()
+        try:
+            cursor.execute(f"DELETE FROM {TABLE_NAME}")
+            self.conn.commit()
+        finally:
+            cursor.close()
+
+    def close(self):
+        """Close DB connection"""
+        self.conn.close()

@@ -223,3 +223,6 @@ datasets_public
 chunks.jsonl
 bm25.pkl
 data
+
+# Copilot workspace instructions
+.github/copilot-instructions.md

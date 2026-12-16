@@ -5,12 +5,15 @@ from pathlib import Path
 import sqlite3
 import json
 
+from src.models import Chunk
+from src.config import CACHE_DB_FILE
+
 TABLE_NAME = 'cache'
 KEY_COLUMN = 'key'
 DATA_COLUMN = 'data'
 
 class SqlCache:
-    def __init__(self, db_path: Path | str = "data/cache.db"):
+    def __init__(self, db_path: Path | str = CACHE_DB_FILE):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.conn: sqlite3.Connection
@@ -84,7 +87,7 @@ class SqlCache:
         state_json = json.dumps(state, separators=(",", ":"), sort_keys=True)
         return sha256(state_json.encode('utf-8')).hexdigest()
 
-    def insert(self, key: str, value: str):
+    def insert(self, key: str, value: list[Chunk]):
         """Store a value in the cache."""
         cursor = self.conn.cursor()
         try:
@@ -95,13 +98,13 @@ class SqlCache:
                 ON CONFLICT({KEY_COLUMN})
                 DO UPDATE SET {DATA_COLUMN} = excluded.{DATA_COLUMN}
                 """,
-                (key, value)
+                (key, json.dumps(list(map(lambda chunk: chunk.model_dump(), value))))
             )
             self.conn.commit()
         finally:
             cursor.close()
 
-    def get(self, key: str) -> json | None:
+    def get(self, key: str) -> list[Chunk] | None:
         """Retrieve a value from the cache."""
         cursor = self.conn.cursor()
         try:
@@ -110,22 +113,24 @@ class SqlCache:
                 (key,)
             )
             result = cursor.fetchone()
-            return json.loads(result[0]) if result else None  # CHECK IF  INEED IT  ??
+            if result is None:
+                return None
+            return list(map(lambda c: Chunk.model_validate(c), json.loads(result[0])))
         finally:
             cursor.close()
 
-    def update(self, key, payload):
+    def update(self, key: str, data: list[Chunk]) -> None:
         cursor = self.conn.cursor()
         try:
             cursor.execute(
                 f"UPDATE {TABLE_NAME} SET {DATA_COLUMN} = ? WHERE {KEY_COLUMN} = ?",
-                (payload, key,)
+                (json.dumps(list(map(lambda chunk: chunk.model_dump(), data))), key,)
             )
             self.conn.commit()
         finally:
             cursor.close()
 
-    def delete(self, key):
+    def delete(self, key: str) -> None:
         """Remove a value from the cache."""
         cursor = self.conn.cursor()
         try:
@@ -137,7 +142,7 @@ class SqlCache:
         finally:
             cursor.close()
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear the entire cache."""
         cursor = self.conn.cursor()
         try:

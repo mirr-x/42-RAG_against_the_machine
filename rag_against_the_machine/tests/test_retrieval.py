@@ -149,9 +149,9 @@ def test_retriever_stores_mode_specific_index_fingerprint(
     fingerprint_paths: list[tuple[Path | None, ...]] = []
     cache_paths: list[Path] = []
 
-    def fake_index_fingerprint(paths: tuple[Path | None, ...]) -> str:
+    def fake_index_fingerprint(paths: tuple[Path | None, ...]) -> bytes:
         fingerprint_paths.append(paths)
-        return "index-fingerprint"
+        return b"index-fingerprint"
 
     def fake_sql_cache(*, db_path: Path) -> object:
         cache_paths.append(db_path)
@@ -186,9 +186,12 @@ def test_retriever_stores_mode_specific_index_fingerprint(
         cache_file=cache_file,
     )
 
-    assert retriever.cache_fingerprint == "index-fingerprint"
+    assert retriever.cache_fingerprint == b"index-fingerprint"
     assert retriever.cache_file == cache_file
     assert cache_paths == [cache_file]
+    cache_key = retriever._query_cache_key("query", 5, None)
+    assert cache_key == retriever._query_cache_key("query", 5, None)
+    assert cache_key != retriever._query_cache_key("other query", 5, None)
     assert fingerprint_paths == [
         (
             bm25_index_file if expected_paths[0] else None,

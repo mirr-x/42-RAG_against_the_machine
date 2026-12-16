@@ -127,6 +127,76 @@ def test_query_returns_ranked_sources_and_offsets(tmp_path: Path) -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("mode", "expected_paths"),
+    [
+        (RagMode.LEXICAL, (True, False)),
+        (RagMode.SEMANTIC, (False, True)),
+        (RagMode.HYBRID, (True, True)),
+    ],
+)
+def test_retriever_stores_mode_specific_index_fingerprint(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: RagMode,
+    expected_paths: tuple[bool, bool],
+) -> None:
+    bm25_index_file = tmp_path / "bm25.pkl"
+    vector_index_file = tmp_path / "vector"
+    cache_file = tmp_path / "cache.sqlite3"
+    bm25_index_file.touch()
+    vector_index_file.mkdir()
+    fingerprint_paths: list[tuple[Path | None, ...]] = []
+    cache_paths: list[Path] = []
+
+    def fake_index_fingerprint(paths: tuple[Path | None, ...]) -> str:
+        fingerprint_paths.append(paths)
+        return "index-fingerprint"
+
+    def fake_sql_cache(*, db_path: Path) -> object:
+        cache_paths.append(db_path)
+        return object()
+
+    monkeypatch.setattr(
+        Retriever,
+        "_load_index",
+        lambda self: ({}, {}, None, []),
+    )
+    monkeypatch.setattr(
+        "src.retrieval.retriever.Embedder",
+        lambda: object(),
+    )
+    monkeypatch.setattr(
+        "src.retrieval.retriever.VectorDatabase",
+        lambda **kwargs: object(),
+    )
+    monkeypatch.setattr(
+        Indexer,
+        "index_fingerprint",
+        staticmethod(fake_index_fingerprint),
+    )
+    monkeypatch.setattr(
+        "src.retrieval.retriever.SqlCache",
+        fake_sql_cache,
+    )
+    retriever = Retriever(
+        bm25_index_file=bm25_index_file,
+        vector_index_file=vector_index_file,
+        mode=mode,
+        cache_file=cache_file,
+    )
+
+    assert retriever.cache_fingerprint == "index-fingerprint"
+    assert retriever.cache_file == cache_file
+    assert cache_paths == [cache_file]
+    assert fingerprint_paths == [
+        (
+            bm25_index_file if expected_paths[0] else None,
+            vector_index_file if expected_paths[1] else None,
+        )
+    ]
+
+
 def test_query_can_restrict_results_to_code_or_markdown(
     tmp_path: Path,
 ) -> None:

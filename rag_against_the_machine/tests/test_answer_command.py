@@ -94,8 +94,9 @@ def test_answer_prints_generated_answer(monkeypatch, capsys) -> None:
             bm25_index_file: Path,
             vector_index_file: Path,
             mode: object,
+            cache_file: Path,
         ) -> None:
-            del bm25_index_file, vector_index_file, mode
+            del bm25_index_file, vector_index_file, mode, cache_file
 
         def query(
             self,
@@ -148,8 +149,9 @@ def test_search_prints_validated_search_results(monkeypatch, capsys) -> None:
             bm25_index_file: Path,
             vector_index_file: Path,
             mode: object,
+            cache_file: Path,
         ) -> None:
-            del bm25_index_file, vector_index_file, mode
+            del bm25_index_file, vector_index_file, mode, cache_file
 
         def query(
             self,

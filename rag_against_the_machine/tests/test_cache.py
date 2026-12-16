@@ -69,6 +69,18 @@ def test_adding_file_to_directory_changes_fingerprint(tmp_path):
 # ── _init_db tests ──
 
 
+def test_cache_defaults_to_data_cache_db(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    cache = SqlCache()
+    try:
+        assert cache.db_path == Path("data/cache.db")
+    finally:
+        cache.close()
+
+
 def test_init_db_creates_committed_schema_idempotently(tmp_path: Path) -> None:
     """_init_db creates the file, defines the schema, commits it, and is safe to re-run."""
     db_path = tmp_path / "cache.db"
@@ -91,6 +103,6 @@ def test_init_db_creates_committed_schema_idempotently(tmp_path: Path) -> None:
         }
 
     assert columns == {
-        "cache_key": ("TEXT", 1),
-        "payload": ("TEXT", 0),
+        "key": ("TEXT", 1),
+        "data": ("TEXT", 0),
     }

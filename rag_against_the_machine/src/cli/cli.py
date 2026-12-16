@@ -9,6 +9,7 @@ from typing import Literal
 
 from src.config import (
     BM25_INDEX_FILE,
+    CACHE_DB_FILE,
     CHUNKS_FILE,
     CORPUS_CODE_ROOT,
     CORPUS_DOCS_ROOT,
@@ -84,6 +85,7 @@ class CLI:
             bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
             mode=mode_enum,
+            cache_file=CACHE_DB_FILE,
         )
         results: list[MinimalSource] = retriever.query(query, k, MinimalSource)
         output = StudentSearchResults(
@@ -123,6 +125,7 @@ class CLI:
                 bm25_index_file=BM25_INDEX_FILE,
                 vector_index_file=VECTOR_INDEX_FILE,
                 mode=mode_enum,
+                cache_file=CACHE_DB_FILE,
             ).query_batch(
                 dataset_path=dataset_path_obj,
                 save_directory=save_directory_obj,
@@ -152,6 +155,7 @@ class CLI:
             bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
             mode=mode_enum,
+            cache_file=CACHE_DB_FILE,
         ).query(question, k, Chunk, chunk_type=context)
         qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
         generation = Generation(llm=qwen_llm)
@@ -186,6 +190,7 @@ class CLI:
             bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
             mode=mode_enum,
+            cache_file=CACHE_DB_FILE,
         )
         qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
         generation = Generation(llm=qwen_llm)

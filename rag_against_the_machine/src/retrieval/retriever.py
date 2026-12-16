@@ -1,11 +1,16 @@
 """Retriever orchestration for the RAG retrieval pipeline."""
 
+import json
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
 
 from rank_bm25 import BM25Okapi
 
+from src.cache.cache import SqlCache
+from src.config import CACHE_DB_FILE
 from src.embeddings.embedder import Embedder
+from src.indexing import Indexer
 from src.models import Chunk, MinimalSource, RagMode
 from src.vectorstore.db import VectorDatabase
 
@@ -30,13 +35,25 @@ class Retriever(
         bm25_index_file: Path | str,
         vector_index_file: Path | str | None = None,
         mode: RagMode = RagMode.LEXICAL,
+        cache_file: Path | str = CACHE_DB_FILE,
     ) -> None:
         """Initialize the retriever and load its persisted lexical index."""
         self.bm25_index_file = Path(bm25_index_file)
         self.vector_index_file = (
             Path(vector_index_file) if vector_index_file is not None else None
         )
+        self.cache_file = Path(cache_file)
         self.mode = mode
+        index_paths = (
+            self.bm25_index_file
+            if mode in (RagMode.LEXICAL, RagMode.HYBRID)
+            else None,
+            self.vector_index_file
+            if mode in (RagMode.SEMANTIC, RagMode.HYBRID)
+            else None,
+        )
+        self.cache_fingerprint: bytes = Indexer.index_fingerprint(index_paths)
+        self.query_cache = SqlCache(db_path=self.cache_file)
         self.bm25_by_type: dict[str, BM25Okapi] = {}
         self.chunks_by_type: dict[str, list[Chunk]] = {}
         self.bm25_all: BM25Okapi | None = None
@@ -76,6 +93,23 @@ class Retriever(
             self.vector_db = VectorDatabase(
                 db_path=str(self.vector_index_file)
             )
+
+    def _query_cache_key(
+        self,
+        query: str,
+        k: int,
+        chunk_type: str | None,
+    ) -> str:
+        settings = [
+            self.mode.value,
+            self.cache_fingerprint.decode("utf-8"),
+            query,
+            k,
+            chunk_type,
+        ]
+
+        encoded = json.dumps(settings, separators=(",", ":"))
+        return sha256(encoded.encode("utf-8")).hexdigest()
 
     def resolve_sources(self, sources: list[MinimalSource]) -> list[Chunk]:
         """Resolve search-result file offsets to their indexed chunks."""

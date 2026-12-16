@@ -1,7 +1,8 @@
 """Coordinate incremental corpus indexing."""
 
-import hashlib
+import json
 import re
+from hashlib import sha256
 from pathlib import Path
 
 from src.chunking.chuncking import Chunking
@@ -78,6 +79,40 @@ class Indexer:
         self.max_chunk_size = max_chunk_size
 
     @staticmethod
+    def index_fingerprint(paths: tuple[Path | None, ...]) -> bytes:
+        state = []
+
+        for path in paths:
+            if path is None:
+                continue
+
+            if not path.exists():
+                state.append({
+                    "path": str(path),
+                    "last_changed": -1,
+                    "metadata_change_time": -1,
+                    "size": -1,
+                })
+                continue
+
+            if path.is_file():
+                files = [path]
+            else:
+                files = sorted(f for f in path.rglob("*") if f.is_file())
+
+            for file in files:
+                stat = file.stat()
+                state.append({
+                    "path": str(file.resolve()),
+                    "last_changed": stat.st_mtime_ns,
+                    "metadata_change_time": stat.st_ctime_ns,
+                    "size": stat.st_size,
+                })
+
+        state_json = json.dumps(state, separators=(",", ":"), sort_keys=True)
+        return state_json.encode("utf-8")
+
+    @staticmethod
     def tokenize(text: str, split_camel_case: bool = False) -> list[str]:
         """Tokenize text, keeping related words and discarding stop words."""
         tokens: list[str] = []
@@ -120,7 +155,7 @@ class Indexer:
                     source_path.relative_to(self.project_root)
                 )
                 content = source_path.read_bytes()
-                manifests[relative_path] = hashlib.sha256(
+                manifests[relative_path] = sha256(
                     content
                 ).hexdigest()
         return manifests

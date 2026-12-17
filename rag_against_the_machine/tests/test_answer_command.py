@@ -108,6 +108,9 @@ def test_answer_prints_generated_answer(monkeypatch, capsys) -> None:
             query_contexts.append(chunk_type)
             return [_chunk()]
 
+        def close(self) -> None:
+            pass
+
     class FakeLLM:
         def __init__(self, model_name: str) -> None:
             pass
@@ -161,6 +164,9 @@ def test_search_prints_validated_search_results(monkeypatch, capsys) -> None:
             chunk_type: str | None = None,
         ) -> list[MinimalSource]:
             return [_response().retrieved_sources[0]]
+
+        def close(self) -> None:
+            pass
 
     monkeypatch.setattr(cli_module, "Retriever", FakeRetriever)
 

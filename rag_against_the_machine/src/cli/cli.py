@@ -87,18 +87,23 @@ class CLI:
             mode=mode_enum,
             cache_file=CACHE_DB_FILE,
         )
-        results: list[MinimalSource] = retriever.query(query, k, MinimalSource)
-        output = StudentSearchResults(
-            search_results=[
-                MinimalSearchResults(
-                    question_id=str(uuid.uuid4()),
-                    question=query,
-                    retrieved_sources=results,
-                )
-            ],
-            k=k,
-        )
-        print(json.dumps(output.model_dump(), ensure_ascii=False, indent=4))
+        try:
+            results: list[MinimalSource] = retriever.query(
+                query, k, MinimalSource
+            )
+            output = StudentSearchResults(
+                search_results=[
+                    MinimalSearchResults(
+                        question_id=str(uuid.uuid4()),
+                        question=query,
+                        retrieved_sources=results,
+                    )
+                ],
+                k=k,
+            )
+            print(json.dumps(output.model_dump(), ensure_ascii=False, indent=4))
+        finally:
+            retriever.close()
 
     def search_dataset(
         self,
@@ -119,20 +124,24 @@ class CLI:
                 f"Valid modes are: {[m.value for m in RagMode]}"
             ) from exc
 
-        print(
-            "Saved student_search_results to ",
-            Retriever(
-                bm25_index_file=BM25_INDEX_FILE,
-                vector_index_file=VECTOR_INDEX_FILE,
-                mode=mode_enum,
-                cache_file=CACHE_DB_FILE,
-            ).query_batch(
-                dataset_path=dataset_path_obj,
-                save_directory=save_directory_obj,
-                k=k,
-                chunk_type=chunk_type,
-            ),
+        retriever = Retriever(
+            bm25_index_file=BM25_INDEX_FILE,
+            vector_index_file=VECTOR_INDEX_FILE,
+            mode=mode_enum,
+            cache_file=CACHE_DB_FILE,
         )
+        try:
+            print(
+                "Saved student_search_results to ",
+                retriever.query_batch(
+                    dataset_path=dataset_path_obj,
+                    save_directory=save_directory_obj,
+                    k=k,
+                    chunk_type=chunk_type,
+                ),
+            )
+        finally:
+            retriever.close()
 
     def answer(
         self,
@@ -151,20 +160,29 @@ class CLI:
                 f"Valid modes are: {[m.value for m in RagMode]}"
             ) from exc
 
-        sources: list[Chunk] = Retriever(
+        retriever = Retriever(
             bm25_index_file=BM25_INDEX_FILE,
             vector_index_file=VECTOR_INDEX_FILE,
             mode=mode_enum,
             cache_file=CACHE_DB_FILE,
-        ).query(question, k, Chunk, chunk_type=context)
-        qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
-        generation = Generation(llm=qwen_llm)
-        answer = generation.generate(question=question, retrieved_sources=sources)
-        print(json.dumps(answer.model_dump(), ensure_ascii=False, indent=4))
-        print(
-            f"Time: {perf_counter() - start_time:.2f} seconds",
-            file=sys.stderr,
         )
+        try:
+            sources: list[Chunk] = retriever.query(
+                question, k, Chunk, chunk_type=context
+            )
+            qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
+            generation = Generation(llm=qwen_llm)
+            answer = generation.generate(
+                question=question,
+                retrieved_sources=sources,
+            )
+            print(json.dumps(answer.model_dump(), ensure_ascii=False, indent=4))
+            print(
+                f"Time: {perf_counter() - start_time:.2f} seconds",
+                file=sys.stderr,
+            )
+        finally:
+            retriever.close()
 
     def answer_dataset(
         self,
@@ -192,15 +210,20 @@ class CLI:
             mode=mode_enum,
             cache_file=CACHE_DB_FILE,
         )
-        qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
-        generation = Generation(llm=qwen_llm)
-        print(
-            "Saved student_search_results_and_answer to ",
-            generation.generate_batch(
-                dataset_path=dataset_path,
-                save_directory=save_directory_path,
-                retriever=retriever,
-                k=k,
-            ),
-        )
+        try:
+            qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
+            generation = Generation(llm=qwen_llm)
+            print(
+                "Saved student_search_results_and_answer to ",
+                generation.generate_batch(
+                    dataset_path=dataset_path,
+                    save_directory=save_directory_path,
+                    retriever=retriever,
+                    k=k,
+                ),
+            )
+        finally:
+            close = getattr(retriever, "close", None)
+            if close is not None:
+                close()
         print(f"Time: {perf_counter() - start_time:.2f} seconds")

@@ -127,6 +127,53 @@ def test_query_returns_ranked_sources_and_offsets(tmp_path: Path) -> None:
     }
 
 
+def test_query_uses_cache_on_miss_and_hit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    index_path = tmp_path / "bm25.pkl"
+    cache_file = tmp_path / "cache.sqlite3"
+    _write_index(index_path)
+
+    stored: dict[str, list[Chunk]] = {}
+
+    class FakeCache:
+        def get(self, key: str) -> list[Chunk] | None:
+            return stored.get(key)
+
+        def insert(self, key: str, value: list[Chunk]) -> None:
+            stored[key] = value
+
+        def close(self) -> None:
+            pass
+
+    search_calls = 0
+    retriever = Retriever(
+        bm25_index_file=index_path,
+        mode=RagMode.LEXICAL,
+        cache_file=cache_file,
+    )
+    retriever.cache = FakeCache()
+
+    def fake_lexical_search(
+        query: str,
+        k: int,
+        chunk_type: str | None,
+    ) -> list[Chunk]:
+        nonlocal search_calls
+        search_calls += 1
+        return retriever.chunks[:k]
+
+    monkeypatch.setattr(retriever, "_lexical_search", fake_lexical_search)
+
+    first = retriever.query("alpha", k=1, data_type=Chunk)
+    second = retriever.query("alpha", k=1, data_type=Chunk)
+
+    assert first == second
+    assert search_calls == 1
+    assert len(stored) == 1
+
+
 @pytest.mark.parametrize(
     ("mode", "expected_paths"),
     [
@@ -198,6 +245,33 @@ def test_retriever_stores_mode_specific_index_fingerprint(
             vector_index_file if expected_paths[1] else None,
         )
     ]
+
+
+def test_query_cache_key_changes_for_all_cache_settings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bm25_index_file = tmp_path / "bm25.pkl"
+    _write_index(bm25_index_file)
+    monkeypatch.setattr(
+        Indexer,
+        "index_fingerprint",
+        staticmethod(lambda paths: b"fingerprint"),
+    )
+    retriever = Retriever(
+        bm25_index_file=bm25_index_file,
+        mode=RagMode.LEXICAL,
+        cache_file=tmp_path / "cache.sqlite3",
+    )
+
+    base = retriever._query_cache_key("alpha", 5, None)
+
+    assert base != retriever._query_cache_key("beta", 5, None)
+    assert base != retriever._query_cache_key("alpha", 3, None)
+    assert base != retriever._query_cache_key("alpha", 5, "code")
+
+    retriever.cache_fingerprint = b"changed-fingerprint"
+    assert base != retriever._query_cache_key("alpha", 5, None)
 
 
 def test_query_can_restrict_results_to_code_or_markdown(

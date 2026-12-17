@@ -53,7 +53,7 @@ class Retriever(
             else None,
         )
         self.cache_fingerprint: bytes = Indexer.index_fingerprint(index_paths)
-        self.query_cache = SqlCache(db_path=self.cache_file)
+        self.cache = SqlCache(db_path=self.cache_file)
         self.bm25_by_type: dict[str, BM25Okapi] = {}
         self.chunks_by_type: dict[str, list[Chunk]] = {}
         self.bm25_all: BM25Okapi | None = None
@@ -162,21 +162,27 @@ class Retriever(
         self._validate_query_request(query, k)
         self._validate_query_options(k, data_type, chunk_type)
 
-        if self.mode == RagMode.LEXICAL:
-            results = self._lexical_search(query, k, chunk_type)
-        elif self.mode == RagMode.SEMANTIC:
-            results = self._semantic_search(query, k)
-        elif self.mode == RagMode.HYBRID:
-            lexical = self._lexical_search(query, k, chunk_type)
-            semantic = self._semantic_search(query, k)
-            results = self._hybrid_search(
-                lexical,
-                semantic,
-                k,
-                chunk_type,
-            )
-        else:
-            raise ValueError(f"Unsupported retrieval mode: {self.mode}")
+        query_key = self._query_cache_key(query, k, chunk_type)
+        results = self.cache.get(query_key)
+        if results is None:
+            if self.mode == RagMode.LEXICAL:
+                results = self._lexical_search(query, k, chunk_type)
+            elif self.mode == RagMode.SEMANTIC:
+                results = self._semantic_search(query, k)
+            elif self.mode == RagMode.HYBRID:
+                lexical = self._lexical_search(query, k, chunk_type)
+                semantic = self._semantic_search(query, k)
+                results = self._hybrid_search(
+                    lexical,
+                    semantic,
+                    k,
+                    chunk_type,
+                )
+            else:
+                raise ValueError(f"Unsupported retrieval mode: {self.mode}")
+            self.cache.insert(query_key, results)
+
         if data_type is MinimalSource:
             return self._chunks_to_minimal_sources(results)
         return results
+        

@@ -185,4 +185,14 @@ class Retriever(
         if data_type is MinimalSource:
             return self._chunks_to_minimal_sources(results)
         return results
+
+    def close(self) -> None:
+        """Close retriever-owned resources."""
+        self.cache.close()
+
+    def __enter__(self) -> "Retriever":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
         

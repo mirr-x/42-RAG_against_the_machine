@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 
 from src.cache.cache import SqlCache
+from src.config import CACHE_DB_FILE
+from src.models import Chunk, CodeChunk
 
 
 def test_different_mode_produces_different_fingerprint():
@@ -69,14 +71,14 @@ def test_adding_file_to_directory_changes_fingerprint(tmp_path):
 # ── _init_db tests ──
 
 
-def test_cache_defaults_to_data_cache_db(
+def test_cache_defaults_to_configured_cache_db(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.chdir(tmp_path)
     cache = SqlCache()
     try:
-        assert cache.db_path == Path("data/cache.db")
+        assert cache.db_path == CACHE_DB_FILE
     finally:
         cache.close()
 
@@ -106,3 +108,30 @@ def test_init_db_creates_committed_schema_idempotently(tmp_path: Path) -> None:
         "key": ("TEXT", 1),
         "data": ("TEXT", 0),
     }
+
+
+def test_insert_get_and_persistence_round_trip(tmp_path: Path) -> None:
+    db_path = tmp_path / "cache.sqlite3"
+    chunk = Chunk(
+        id="one",
+        content="alpha",
+        file_path="vllm/one.py",
+        chunk_type="code",
+        first_character_index=0,
+        last_character_index=5,
+        metadata=CodeChunk(
+            name="one",
+            type="function",
+            signature="def one():",
+        ),
+    )
+
+    cache = SqlCache(db_path=db_path)
+    try:
+        cache.insert("query-key", [chunk])
+        assert cache.get("query-key") == [chunk]
+    finally:
+        cache.close()
+
+    with SqlCache(db_path=db_path) as reopened:
+        assert reopened.get("query-key") == [chunk]

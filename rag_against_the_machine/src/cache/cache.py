@@ -87,7 +87,7 @@ class SqlCache:
         state_json = json.dumps(state, separators=(",", ":"), sort_keys=True)
         return sha256(state_json.encode('utf-8')).hexdigest()
 
-    def insert(self, key: str, value: list[Chunk]):
+    def insert(self, key: str, value: list[Chunk]) -> None:
         """Store a value in the cache."""
         cursor = self.conn.cursor()
         try:
@@ -98,7 +98,12 @@ class SqlCache:
                 ON CONFLICT({KEY_COLUMN})
                 DO UPDATE SET {DATA_COLUMN} = excluded.{DATA_COLUMN}
                 """,
-                (key, json.dumps(list(map(lambda chunk: chunk.model_dump(), value))))
+                (
+                    key,
+                    json.dumps([
+                        chunk.model_dump(mode="json") for chunk in value
+                    ]),
+                )
             )
             self.conn.commit()
         finally:
@@ -115,7 +120,8 @@ class SqlCache:
             result = cursor.fetchone()
             if result is None:
                 return None
-            return list(map(lambda c: Chunk.model_validate(c), json.loads(result[0])))
+            data = json.loads(result[0])
+            return [Chunk.model_validate(chunk) for chunk in data]
         finally:
             cursor.close()
 
@@ -124,7 +130,12 @@ class SqlCache:
         try:
             cursor.execute(
                 f"UPDATE {TABLE_NAME} SET {DATA_COLUMN} = ? WHERE {KEY_COLUMN} = ?",
-                (json.dumps(list(map(lambda chunk: chunk.model_dump(), data))), key,)
+                (
+                    json.dumps([
+                        chunk.model_dump(mode="json") for chunk in data
+                    ]),
+                    key,
+                )
             )
             self.conn.commit()
         finally:
@@ -151,6 +162,12 @@ class SqlCache:
         finally:
             cursor.close()
 
-    def close(self):
-        """Close DB connection"""
+    def close(self) -> None:
+        """Close the SQLite connection."""
         self.conn.close()
+
+    def __enter__(self) -> "SqlCache":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()

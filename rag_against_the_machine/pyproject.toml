@@ -12,6 +12,8 @@ dependencies = [
     "torch>=2.6",
     "sentence-transformers>=6.3.0",
     "lancedb>=0.41.0",
+    "fastapi>=0.162.5",
+    "uvicorn>=0.54.0",
 ]
 
 [[tool.uv.index]]

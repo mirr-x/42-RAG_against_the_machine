@@ -148,10 +148,13 @@ class VectorDatabase:
             raise ValueError("Table name cannot be empty.")
 
         hashes = tuple(chunk_hashes)
-        if not hashes or not self.db.table_exists([table_name]):
+        if not hashes:
             return []
 
-        table = self.db.open_table(table_name)
+        try:
+            table = self.db.open_table(table_name)
+        except ValueError:
+            return []
         formatted_hashes = ", ".join(f"'{hash_}'" for hash_ in hashes)
         results = (
             table.search()

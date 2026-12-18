@@ -1,0 +1,31 @@
+name: RAG CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  ci:
+    name: test all to pass the ci job
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: clone repo
+        uses: action/checkout@v4
+
+      - name: install uv and setup python
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.10"
+
+      - name: install deps
+        run: uv sync --locked
+
+      - name: run tests
+        run: uv run pytest

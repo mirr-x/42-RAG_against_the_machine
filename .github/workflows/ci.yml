@@ -13,6 +13,9 @@ jobs:
   ci:
     name: test all to pass the ci job
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rag_against_the_machine
 
     steps:
       - name: clone repo

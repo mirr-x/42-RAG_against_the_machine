@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - name: clone repo
-        uses: action/checkout@v4
+        uses: actions/checkout@v4
 
       - name: install uv and setup python
         uses: astral-sh/setup-uv@v5

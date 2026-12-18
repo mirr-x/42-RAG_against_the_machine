@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7f5">
+<meta name="description" content="A practical course for adding a local HTTP API to the RAG retrieval pipeline.">
+<title>Bonus 5: Add a Local HTTP API</title>
+<script>
+try {
+  const savedTheme = localStorage.getItem("rag-bonus5-theme");
+  const systemTheme = matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+  document.documentElement.dataset.theme = savedTheme || systemTheme;
+} catch {
+  document.documentElement.dataset.theme = "light";
+}
+</script>
+<style>
+:root{color-scheme:light;--paper:#f6f7f5;--surface:#fff;--ink:#172321;--muted:#62706c;--line:#dce3df;--green:#165c50;--green-deep:#165c50;--green-soft:#e7f2ee;--orange:#bd572c;--orange-soft:#fff0e8;--code:#172522;--code-ink:#e8f0ed;--code-muted:#9aaca5;--sidebar:292px;font-family:"Aptos","Segoe UI",sans-serif;font-synthesis:none;text-rendering:optimizeLegibility}
+html[data-theme="dark"]{color-scheme:dark;--paper:#111916;--surface:#1a2420;--ink:#e5ede9;--muted:#a9b7b0;--line:#35443d;--green:#89d4bd;--green-deep:#174c40;--green-soft:#243b34;--orange:#f0a27d;--orange-soft:#3c2b25;--code:#0d1512;--code-ink:#e8f0ed;--code-muted:#a6b6ae}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--paper);color:var(--ink);line-height:1.68}a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:3px}a:hover{color:var(--orange)}button{font:inherit}.reading-progress{position:fixed;inset:0 auto auto 0;z-index:30;height:4px;width:0;background:var(--orange)}
+.sidebar{position:fixed;inset:0 auto 0 0;z-index:10;display:flex;width:var(--sidebar);flex-direction:column;overflow:auto;border-right:1px solid var(--line);background:var(--surface);padding:27px 19px 22px}.brand{display:flex;align-items:center;gap:12px;padding:0 9px 22px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}.brand-mark{display:grid;width:38px;height:38px;flex:0 0 38px;place-items:center;border-radius:11px 11px 11px 3px;background:var(--green-deep);color:white;font-weight:800}.brand-name{font-size:13px;font-weight:750;line-height:1.25}.brand-subtitle{display:block;margin-top:4px;color:var(--muted);font-size:11px;font-weight:500}.course-meta{padding:21px 9px 16px}.eyebrow{color:var(--orange);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.course-meta h2{margin:7px 0 5px;font-size:16px;line-height:1.35}.course-meta p{margin:0;color:var(--muted);font-size:12px}.progress-card{margin:0 7px 18px;padding:13px;border:1px solid var(--line);border-radius:8px;background:#fbfcfa}.progress-label{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px}.progress-label strong{color:var(--ink);font-variant-numeric:tabular-nums}.progress-track{height:6px;margin-top:9px;overflow:hidden;border-radius:10px;background:#e5ebe7}.progress-fill{width:0;height:100%;border-radius:inherit;background:var(--green);transition:width .2s ease}.nav-title{padding:0 9px 8px;color:#78847f;font-size:10px;font-weight:800;letter-spacing:.11em;text-transform:uppercase}.toc{display:grid;gap:3px}.toc a{display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:6px;color:#53615c;font-size:11px;line-height:1.35;text-decoration:none}.toc a:hover{background:var(--paper);color:var(--ink)}.toc a[aria-current=location]{background:var(--green-soft);color:var(--green);font-weight:700}.toc-number{display:grid;width:22px;height:22px;flex:0 0 22px;place-items:center;border:1px solid var(--line);border-radius:50%;background:#fff;color:#73817b;font-size:10px}.toc a[aria-current=location] .toc-number{border-color:var(--green);background:var(--green-deep);color:#fff}.sidebar-foot{margin-top:auto;padding:20px 9px 0;color:var(--muted);font-size:11px}.sidebar-foot span{color:var(--orange);font-weight:700}
+main{width:min(100% - var(--sidebar),1010px);margin-left:var(--sidebar);padding:49px clamp(27px,5.7vw,78px) 80px}.hero{position:relative;overflow:hidden;margin-bottom:19px;padding:clamp(29px,4.7vw,52px);border-radius:12px;background:var(--green);color:#fff;box-shadow:0 12px 32px rgb(22 45 39 / 8%)}.hero:after{position:absolute;right:-80px;bottom:-170px;width:330px;height:330px;border:1px solid rgb(255 255 255 / 16%);border-radius:50%;box-shadow:0 0 0 32px rgb(255 255 255 / 4%),0 0 0 66px rgb(255 255 255 / 3%);content:"";pointer-events:none}.hero-kicker{color:#b7d9cf;font-size:10px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.hero h1{position:relative;z-index:1;max-width:680px;margin:12px 0;font-size:clamp(35px,5vw,53px);line-height:1.08}.hero p{position:relative;z-index:1;max-width:690px;margin:0;color:#dfebe7;font-size:14px}.hero-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.hero-tags span{padding:4px 8px;border:1px solid rgb(255 255 255 / 23%);border-radius:4px;color:#eef7f3;font-size:10px;font-weight:650}
+.intro,.lesson{margin-top:17px;padding:clamp(23px,3.8vw,36px);border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 4px 16px rgb(22 45 39 / 3%)}.intro h2,.lesson h2{margin:0;line-height:1.25}.intro h2{margin-bottom:15px;font-size:22px}.lesson h2{font-size:25px}.lesson-header{display:flex;align-items:flex-start;gap:14px;margin-bottom:23px;padding-bottom:19px;border-bottom:1px solid var(--line)}.lesson-number{display:grid;width:39px;height:39px;flex:0 0 39px;place-items:center;border-radius:10px 10px 10px 3px;background:var(--orange-soft);color:var(--orange);font-size:13px;font-weight:800}.lesson-title-wrap{min-width:0}.lesson-kicker{margin-bottom:4px;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}.lesson h3{margin:26px 0 8px;font-size:16px;line-height:1.35}.lesson p,.intro p{margin:10px 0}.lesson ul,.lesson ol,.intro ul{padding-left:22px}.lesson li,.intro li{margin:5px 0;padding-left:3px}.lesson ol>li{padding-left:5px}code:not(pre code){padding:2px 5px;border:1px solid #e6ebe7;border-radius:4px;background:#f1f5f2;color:#285d50;font-family:"Cascadia Code","SFMono-Regular",Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}.code-card{position:relative;margin:15px 0 19px;overflow:hidden;border:1px solid #253a35;border-radius:8px;background:var(--code);box-shadow:0 5px 15px rgb(9 26 21 / 10%)}.code-top{display:flex;min-height:38px;align-items:center;justify-content:space-between;gap:12px;padding:6px 12px 6px 14px;border-bottom:1px solid rgb(255 255 255 / 9%);color:var(--code-muted);font-family:Consolas,monospace;font-size:10px}.code-label{display:flex;align-items:center;gap:8px}.code-dot{width:7px;height:7px;border-radius:50%;background:var(--orange)}.copy-button{display:inline-flex;min-height:27px;align-items:center;gap:6px;padding:4px 8px;border:1px solid rgb(255 255 255 / 17%);border-radius:5px;background:transparent;color:#d4dfda;cursor:pointer;font-size:10px}.copy-button:hover,.copy-button:focus-visible{border-color:#87c6e8;color:white;outline:none}pre{max-width:100%;margin:0;overflow:auto;padding:17px 19px 20px;color:var(--code-ink);font-family:"Cascadia Code","SFMono-Regular",Consolas,monospace;font-size:11.5px;line-height:1.7;tab-size:4}pre code{color:inherit;font:inherit;white-space:pre}.token-keyword{color:#95c7eb;font-weight:650}.token-string{color:#b5dca0}.token-comment{color:#8d9d97;font-style:italic}.token-number{color:#f2ce76}.token-sql{color:#edbe75;font-weight:700}.callout{display:flex;gap:11px;margin:17px 0;padding:14px 16px;border-left:3px solid var(--green);border-radius:0 6px 6px 0;background:var(--green-soft);color:#274c42}.callout-mark{flex:0 0 auto;color:var(--green);font-weight:850}.callout p{margin:0}.exercise{margin:20px 0 17px;padding:16px 18px;border:1px solid #f0c4ae;border-radius:8px;background:#fff8f4}.exercise-heading{display:flex;align-items:center;gap:9px;margin-bottom:7px;color:#9b4826;font-size:10px;font-weight:850;letter-spacing:.1em;text-transform:uppercase}.exercise-heading:before{display:grid;width:21px;height:21px;place-items:center;border-radius:50%;background:var(--orange);color:white;content:"↗"}.exercise p{margin:0}details.hint{margin:11px 0 17px;border:1px dashed #d6ddd8;border-radius:6px;background:#fbfcfa}details.hint summary{padding:9px 12px;color:#51615b;cursor:pointer;font-size:11px;font-weight:750}details.hint summary:marker{color:var(--orange)}.hint-content{padding:0 12px 11px;color:var(--muted);font-size:12px}.hint-content p{margin:0}.step-list{counter-reset:implementation;list-style:none;padding:0!important}.step-list>li{position:relative;margin:11px 0;padding-left:35px!important}.step-list>li:before{position:absolute;top:1px;left:0;display:grid;width:23px;height:23px;place-items:center;border:1px solid var(--line);border-radius:50%;background:white;color:var(--green);content:counter(implementation);counter-increment:implementation;font-size:10px;font-weight:800}.lesson-nav{display:flex;justify-content:space-between;gap:10px;margin-top:24px;padding-top:17px;border-top:1px solid var(--line)}.lesson-nav a{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border-radius:5px;background:#f1f5f2;font-size:10px;font-weight:700;text-decoration:none}.lesson-nav a:last-child{margin-left:auto}.checklist{display:grid;gap:9px;padding:0!important;list-style:none}.checklist li{display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#fcfdfb}.checkmark{display:grid;width:17px;height:17px;flex:0 0 17px;margin-top:3px;place-items:center;border:1.5px solid #9aaba3;border-radius:4px;color:white;cursor:pointer;font-size:11px}.checklist li.done .checkmark{border-color:var(--green);background:var(--green)}.checklist li.done .checkmark:after{content:"✓"}.checklist li.done span:last-child{color:var(--muted);text-decoration:line-through;text-decoration-color:#9eaaa5}.footer{margin-top:24px;padding:17px 4px;color:var(--muted);font-size:10px;text-align:center}
+@media(max-width:980px){:root{--sidebar:252px}main{padding-inline:clamp(20px,4vw,42px)}.sidebar{padding-inline:14px}}@media(max-width:720px){.mobile-bar{position:sticky;top:4px;z-index:20;display:flex;height:52px;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid var(--line);background:rgb(255 255 255 / 95%);backdrop-filter:blur(12px)}.mobile-title{font-size:12px;font-weight:750}.menu-button{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--ink);cursor:pointer;font-size:10px;font-weight:700}.sidebar{top:56px;width:min(310px,88vw);transform:translateX(-105%);transition:transform .22s ease;box-shadow:0 12px 32px rgb(22 45 39 / 12%)}body.nav-open .sidebar{transform:translateX(0)}.nav-backdrop{position:fixed;inset:56px 0 0;z-index:8;display:none;background:rgb(13 28 24 / 32%)}body.nav-open .nav-backdrop{display:block}main{width:100%;margin:0;padding:19px 14px 48px}.hero{margin-bottom:15px;padding:27px 22px}.hero h1{font-size:36px}.intro,.lesson{padding:22px 18px}.lesson h2{font-size:21px}pre{padding:14px;font-size:10.5px}}@media(max-width:420px){.hero h1{font-size:31px}.hero p{font-size:12px}.lesson-header{gap:10px}.lesson-number{width:34px;height:34px;flex-basis:34px}.lesson-nav a{max-width:49%}pre{font-size:9.5px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+html[data-theme="dark"] .hero{background:var(--green-deep)}
+html[data-theme="dark"] .progress-card,html[data-theme="dark"] .checklist li{background:#202a26}
+html[data-theme="dark"] .progress-track{background:#35443d}
+html[data-theme="dark"] .nav-title,html[data-theme="dark"] .toc a{color:#afbeb6}
+html[data-theme="dark"] .toc-number{background:#202a26;color:#c5d0ca}
+html[data-theme="dark"] code:not(pre code){border-color:#3a5148;background:#24352e;color:#b1e2d0}
+html[data-theme="dark"] .exercise{border-color:#684536;background:#30251f}
+html[data-theme="dark"] .exercise-heading{color:#f0a27d}
+html[data-theme="dark"] .callout{color:#d0e6dc}
+html[data-theme="dark"] .lesson-nav a{background:#283831;color:#a6ddc9}
+html[data-theme="dark"] .mobile-bar{background:rgb(26 36 32 / 96%)}
+html[data-theme="dark"] .nav-backdrop{background:rgb(0 0 0 / 55%)}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer;font-size:11px;font-weight:700;line-height:1.2}.theme-toggle:hover,.theme-toggle:focus-visible{border-color:var(--green);outline:none}.theme-icon{font-size:15px;line-height:1}.sidebar-theme-toggle{align-self:flex-start;margin:0 7px 15px}.mobile-actions{display:flex;align-items:center;gap:7px}.mobile-theme{width:34px;height:34px;padding:0}.mobile-theme .theme-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
+<div class="mobile-bar"><span class="mobile-title">Bonus 5 · Local HTTP API</span><div class="mobile-actions"><button class="theme-toggle mobile-theme" type="button" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Dark mode</span></button><button class="menu-button" id="menu-button" type="button" aria-expanded="false" aria-controls="course-sidebar">☰ <span>Contents</span></button></div></div>
+<div class="nav-backdrop" id="nav-backdrop" aria-hidden="true"></div>
+<div class="layout"><aside class="sidebar" id="course-sidebar" aria-label="Course navigation"><a class="brand" href="#top" aria-label="RAG Against the Machine course home"><span class="brand-mark" aria-hidden="true">R</span><span class="brand-name">RAG Against the Machine<span class="brand-subtitle">Hands-on implementation course</span></span></a><div class="course-meta"><div class="eyebrow">Bonus 5 · Local HTTP API</div><h2>Add a Local HTTP API</h2><p>11 lessons · FastAPI · Pydantic</p></div><button class="theme-toggle sidebar-theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Dark mode</span></button><div class="progress-card"><div class="progress-label"><span>Course reading progress</span><strong id="progress-percent">0%</strong></div><div class="progress-track" id="progress-bar" role="progressbar" aria-label="Course reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progress-fill"></div></div><div class="progress-label" style="margin-top:8px"><span>Lesson in view</span><strong id="lesson-count">Intro / 11</strong></div></div><div class="nav-title">Table of contents</div><nav class="toc" id="toc" aria-label="Tutorial table of contents"></nav><div class="sidebar-foot">A practical guide to the project's actual API changes.<br><span>Read, implement, verify.</span></div></aside><main id="top"><header class="hero"><div class="hero-kicker">Course · retrieval systems</div><h1 id="course-title"></h1><p id="course-summary">A practical, progressive course for adding a local HTTP API to the project.</p><div class="hero-tags"><span>11 guided lessons</span><span>FastAPI and Uvicorn</span><span>Build it yourself</span></div></header><div id="course-content"></div><footer class="footer">RAG Against the Machine · Bonus 5 · Local HTTP API</footer></main></div>
+<script type="text/markdown" id="course-source">
+# Bonus 5: Add a Local HTTP API
+
+This plan adds a small local HTTP API that exposes the existing retrieval and
+answer-generation pipeline to clients other than the CLI.
+
+The API should reuse the existing `Retriever`, `Generation`, Pydantic models,
+and configuration. It should not duplicate retrieval or answer-generation
+logic.
+
+## What You Will Build
+
+- `POST /search` for retrieval-only requests
+- `POST /answer` for retrieval and answer generation
+- `GET /health` for service and index status
+- FastAPI application startup and shutdown lifecycle
+- Pydantic request validation
+- API tests and README examples
+
+## Step 1: Add Dependencies
+
+Use uv to add FastAPI and uvicorn:
+
+```bash
+uv add fastapi uvicorn
+```
+
+FastAPI provides request validation and JSON responses. Uvicorn runs the local
+ASGI server.
+
+## Step 2: Add API Request Models
+
+Add request models to `src/models.py`.
+
+`SearchRequest` should contain:
+
+- `query: str`
+- `k: int = 5`
+- `mode: RagMode = RagMode.LEXICAL`
+- `chunk_type: Literal["code", "markdown"] | None = None`
+
+`AnswerRequest` should contain:
+
+- `question: str`
+- `k: int = 5`
+- `mode: RagMode = RagMode.LEXICAL`
+- `context: Literal["code", "markdown"] | None = None`
+
+Reuse these existing response models:
+
+- `StudentSearchResults`
+- `MinimalAnswer`
+
+API request and response structures should remain Pydantic-validated.
+
+## Step 3: Create the API Module
+
+Create `src/api/app.py`.
+
+The module should:
+
+- Create the FastAPI application.
+- Initialize shared application resources.
+- Close shared resources during shutdown.
+- Import the existing project configuration.
+- Use the existing `Retriever`, `Generation`, and `LLM` classes.
+
+Do not create a retriever or load the language model for every request.
+Retriever and model instances should be reused when the application remains
+running.
+
+## Step 4: Implement the Search Endpoint
+
+Add:
+
+```http
+POST /search
+```
+
+Request example:
+
+```json
+{
+  "query": "How does the OpenAI server work?",
+  "k": 5,
+  "mode": "lexical",
+  "chunk_type": null
+}
+```
+
+Implementation flow:
+
+1. Validate `SearchRequest`.
+2. Select the requested `RagMode`.
+3. Reuse or create the matching `Retriever`.
+4. Call `query()` with `MinimalSource` as the output type.
+5. Build `StudentSearchResults`.
+6. Return it as JSON.
+
+The cache key and cache lookup remain inside `Retriever.query()`.
+
+## Step 5: Implement the Answer Endpoint
+
+Add:
+
+```http
+POST /answer
+```
+
+Request example:
+
+```json
+{
+  "question": "How does the OpenAI server work?",
+  "k": 5,
+  "mode": "lexical",
+  "context": null
+}
+```
+
+Implementation flow:
+
+1. Validate `AnswerRequest`.
+2. Reuse or create the matching `Retriever`.
+3. Retrieve `Chunk` objects with `query()`.
+4. Pass them to `Generation.generate()`.
+5. Return the existing `MinimalAnswer` model.
+
+The answer endpoint should not reimplement generation prompts or response
+validation.
+
+## Step 6: Implement Health Checking
+
+Add:
+
+```http
+GET /health
+```
+
+The response should report whether required resources are available and
+configured. It may include:
+
+- API status
+- Available retrieval modes
+- BM25 index existence
+- Vector index existence
+- Cache database configuration
+
+Health checking must not load the language model or perform a search.
+
+## Step 7: Add HTTP Error Handling
+
+Use FastAPI status codes that match the failure:
+
+- `422`: invalid Pydantic request or invalid `k`
+- `404`: missing index or resource
+- `400`: unsupported mode or incompatible chunk type
+- `503`: model, index, or required service unavailable
+- `500`: unexpected generation or server error
+
+Do not expose internal stack traces or database paths as response details.
+
+Use clear error messages, such as:
+
+- `"Index file not found"`
+- `"Vector index not configured"`
+- `"k must be a positive integer"`
+- `"Unsupported retrieval mode"`
+
+## Step 8: Manage Shared Resources
+
+- Reuse retrievers by retrieval mode.
+- Reuse the local language model across answer requests.
+- Keep SQLite cache connections scoped to the application or retriever.
+- Close retrievers, cache connections, and model resources during shutdown.
+- Do not store mutable request state in global variables.
+- Return cache hits and misses using the existing `Retriever` cache path.
+
+Semantic and hybrid modes may require more memory and startup time. They should
+not be initialized unless needed.
+
+## Step 9: Add a Server Entry Point
+
+Add a `serve` method to `CLI`:
+
+```python
+def serve(
+    self,
+    host: str = "127.0.0.1",
+    port: int = 8000,
+) -> None:
+    """Serve the RAG API locally."""
+```
+
+The method should run:
+
+```python
+uvicorn.run(
+    "src.api.app:app",
+    host=host,
+    port=port,
+)
+```
+
+Add a Makefile target:
+
+```make
+api:
+	uv run python -m src serve
+```
+
+The exact module entry point must match the project's existing `Fire` setup.
+
+## Step 10: Add Tests
+
+Create `tests/test_api.py` and use FastAPI's test client.
+
+Tests should cover:
+
+- Search endpoint success
+- Answer endpoint success
+- Invalid mode
+- Invalid `k`
+- Invalid chunk type
+- Missing BM25 index
+- Missing vector index
+- Generation failure
+- Cache hit across repeated API requests
+- Resource cleanup during application shutdown
+
+Mock `Retriever` and `Generation` in endpoint tests. Test Pydantic validation
+and HTTP status codes independently from model generation.
+
+## Step 11: Document Usage
+
+Update `README.md` with:
+
+```bash
+uv run python -m src serve --host 127.0.0.1 --port 8000
+```
+
+Search example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "How does the OpenAI server work?",
+    "k": 5,
+    "mode": "lexical"
+  }'
+```
+
+Answer example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/answer \
+  -H "Content-Type: application/json" \
+  -d '{
+    "question": "How does the OpenAI server work?",
+    "k": 5,
+    "mode": "lexical"
+  }'
+```
+
+## Completion Checklist
+
+- FastAPI and uvicorn are installed with uv.
+- Pydantic search and answer requests are defined.
+- `/search`, `/answer`, and `/health` endpoints work.
+- The API reuses retrieval, generation, and cache code.
+- Invalid requests return clear HTTP status codes.
+- Shared resources are cleaned up at shutdown.
+- API tests pass.
+- README examples are included.
+- The system can be driven through HTTP instead of only through the CLI.
+</script>
+<script>
+(() => {
+  const themeButtons = [...document.querySelectorAll("[data-theme-toggle]")];
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  function setTheme(theme, save = true) {
+    const dark = theme === "dark";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    themeButtons.forEach(button => {
+      button.setAttribute("aria-pressed", String(dark));
+      button.querySelector(".theme-icon").textContent = dark ? "☀" : "☾";
+      button.querySelector(".theme-label").textContent = dark
+        ? "Light mode"
+        : "Dark mode";
+      button.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    });
+    themeColor.content = dark ? "#111916" : "#f6f7f5";
+    if (save) {
+      try {
+        localStorage.setItem("rag-bonus5-theme", dark ? "dark" : "light");
+      } catch {
+        return;
+      }
+    }
+  }
+  setTheme(document.documentElement.dataset.theme || "light", false);
+  themeButtons.forEach(button => button.addEventListener("click", () => {
+    setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  }));
+
+  const source = document.getElementById("course-source").textContent.replace(/^\n|\n\s*$/g, "");
+  const escape = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  const slug = value => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  function inline(value) {
+    const code = [];
+    value = value.replace(/`([^`]+)`/g, (_, item) => { code.push(`<code>${escape(item)}</code>`); return `%%CODE${code.length - 1}%%`; });
+    value = escape(value).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+    return value.replace(/%%CODE(\d+)%%/g, (_, index) => code[Number(index)]);
+  }
+  function listAt(lines, start) {
+    const initial = lines[start].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+    const indent = initial[1].length, ordered = /^\d/.test(initial[2]);
+    const tag = ordered ? "ol" : "ul";
+    let html = `<${tag}${ordered && initial[2] !== "1." ? ` start="${initial[2].slice(0, -1)}"` : ""}>`, i = start;
+    while (i < lines.length) {
+      const item = lines[i].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+      if (!item || item[1].length < indent || /^\d/.test(item[2]) !== ordered) break;
+      if (item[1].length > indent) break;
+      html += `<li>${inline(item[3])}`;
+      i++;
+      while (i < lines.length && !lines[i].trim()) i++;
+      if (i < lines.length) {
+        const nested = lines[i].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+        if (nested && nested[1].length > indent) {
+          const result = listAt(lines, i); html += result.html; i = result.next;
+        }
+      }
+      html += "</li>";
+    }
+    return { html: `${html}</${tag}>`, next: i };
+  }
+  const lines = source.split("\n"), out = [], toc = [];
+  let para = [], section = false;
+  const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } };
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    const fence = line.match(/^```\s*([\w+-]*)\s*$/);
+    if (fence) {
+      flush(); const language = fence[1] || "text", code = []; i++;
+      while (i < lines.length && !/^```\s*$/.test(lines[i])) code.push(lines[i++]);
+      if (i < lines.length) i++;
+      out.push(`<div class="code-card"><div class="code-top"><span class="code-label"><span class="code-dot"></span>${escape(language)} · example</span><button class="copy-button" type="button" aria-label="Copy code">▢ <span>Copy</span></button></div><pre><code class="language-${escape(language)}">${escape(code.join("\n"))}</code></pre></div>`);
+      continue;
+    }
+    const heading = line.match(/^(#{1,4})\s+(.+?)\s*#*\s*$/);
+    if (heading) {
+      flush(); const level = heading[1].length, text = heading[2]; i++;
+      if (level === 1) { document.getElementById("course-title").textContent = text; continue; }
+      if (level === 2) {
+        if (section) out.push("</section>");
+        const id = slug(text), step = text.match(/^Step (\d+):\s*(.+)$/), intro = text === "What You Will Build";
+        const number = step ? step[1].padStart(2, "0") : intro ? "00" : "07";
+        const type = step ? `Lesson ${step[1]} · implementation` : intro ? "Course overview" : "Reference · wrap-up";
+        out.push(`<section class="${intro ? "intro" : "lesson"}" id="${id}"${step ? ` data-step="${step[1]}"` : ""}><div class="lesson-header"><span class="lesson-number">${number}</span><div class="lesson-title-wrap"><div class="lesson-kicker">${type}</div><h2>${inline(step ? step[2] : text)}</h2></div></div>`);
+        toc.push({ id, text }); section = true; continue;
+      }
+      out.push(`<h${level}>${inline(text)}</h${level}>`); continue;
+    }
+    if (/^\s*(?:[-*]|\d+\.)\s+/.test(line)) { flush(); const result = listAt(lines, i); out.push(result.html); i = result.next; continue; }
+    if (!line.trim()) { flush(); i++; continue; }
+    para.push(line.trim()); i++;
+  }
+  flush(); if (section) out.push("</section>");
+  document.getElementById("course-content").innerHTML = out.join("\n");
+  document.getElementById("toc").innerHTML = toc.map((item, index) => `<a href="#${item.id}"><span class="toc-number">${String(index).padStart(2, "0")}</span><span>${escape(item.text)}</span></a>`).join("");
+
+  document.querySelectorAll(".lesson h3").forEach(heading => {
+    const label = heading.textContent.trim().toLowerCase();
+    if (label === "exercise") {
+      const card = document.createElement("div"); card.className = "exercise";
+      const badge = document.createElement("div"); badge.className = "exercise-heading"; badge.textContent = "Exercise"; card.append(badge);
+      let next = heading.nextElementSibling; heading.remove();
+      while (next && next.tagName !== "H3") { const following = next.nextElementSibling; card.append(next); next = following; }
+      (next ? next.before(card) : document.querySelector(".lesson:last-of-type").append(card));
+    }
+  });
+  document.querySelectorAll(".lesson h3").forEach(heading => {
+    const label = heading.textContent.trim().toLowerCase();
+    if (["problem", "concept", "small example", "implementation", "verification"].includes(label)) heading.classList.add(`label-${slug(label)}`);
+  });
+  document.querySelectorAll(".lesson").forEach((lesson, index) => {
+    const nav = document.createElement("nav"); nav.className = "lesson-nav"; nav.setAttribute("aria-label", "Lesson navigation");
+    if (index) nav.innerHTML += `<a href="#${document.querySelectorAll(".lesson")[index - 1].id}">← Previous lesson</a>`;
+    if (index < document.querySelectorAll(".lesson").length - 1) nav.innerHTML += `<a href="#${document.querySelectorAll(".lesson")[index + 1].id}">Next lesson →</a>`;
+    lesson.append(nav);
+  });
+
+  const sections = [...document.querySelectorAll("main section[id]")], tocLinks = [...document.querySelectorAll(".toc a")];
+  const fill = document.getElementById("progress-fill"), percent = document.getElementById("progress-percent"), progress = document.getElementById("reading-progress"), bar = document.getElementById("progress-bar"), counter = document.getElementById("lesson-count");
+  function updateProgress() { const max = document.documentElement.scrollHeight - innerHeight; const value = max > 0 ? Math.min(100, Math.round(scrollY / max * 100)) : 100; fill.style.width = `${value}%`; progress.style.width = `${value}%`; percent.textContent = `${value}%`; bar.setAttribute("aria-valuenow", String(value)); }
+  addEventListener("scroll", updateProgress, { passive: true }); addEventListener("resize", updateProgress); updateProgress();
+  const observer = new IntersectionObserver(entries => { const visible = entries.filter(entry => entry.isIntersecting).sort((a,b) => b.intersectionRatio-a.intersectionRatio)[0]; if (!visible) return; tocLinks.forEach(link => link.getAttribute("href") === `#${visible.target.id}` ? link.setAttribute("aria-current","location") : link.removeAttribute("aria-current")); const step = Number(visible.target.dataset.step || 0); counter.textContent = step >= 1 && step <= 11 ? `${step} / 11` : visible.target.id === "what-you-will-build" ? "Intro / 11" : "Wrap-up"; }, { rootMargin: "-12% 0px -65% 0px", threshold: [0,.15,.4,.7] }); sections.forEach(section => observer.observe(section));
+  const menu = document.getElementById("menu-button"), close = () => { document.body.classList.remove("nav-open"); menu.setAttribute("aria-expanded","false"); };
+  menu.addEventListener("click", () => { const open = document.body.classList.toggle("nav-open"); menu.setAttribute("aria-expanded",String(open)); }); document.getElementById("nav-backdrop").addEventListener("click",close); tocLinks.forEach(link => link.addEventListener("click",close)); document.addEventListener("keydown",event => { if(event.key === "Escape") close(); });
+  const tokenPattern = /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:from|import|def|return|print|if|else|elif|for|in|as|with|try|except|raise|class|None|True|False|and|or|not|is|del|lambda|yield|pass)\b|\b\d+(?:\.\d+)?\b)/gm;
+  const esc = text => text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  document.querySelectorAll("pre code").forEach(code => { const text = code.textContent; let output = "", cursor = 0; for (const match of text.matchAll(tokenPattern)) { const token = match[0], start = match.index; output += esc(text.slice(cursor,start)); const cls = token.startsWith("#") ? "token-comment" : token.startsWith('"') || token.startsWith("'") ? "token-string" : /^\d/.test(token) ? "token-number" : "token-keyword"; output += `<span class="${cls}">${esc(token)}</span>`; cursor = start + token.length; } code.innerHTML = output + esc(text.slice(cursor)); });
+  document.querySelectorAll(".copy-button").forEach(button => button.addEventListener("click",async () => { const code = button.closest(".code-card").querySelector("pre code"), label = button.querySelector("span"); try { await navigator.clipboard.writeText(code.textContent); label.textContent = "Copied"; } catch { label.textContent = "Select code"; } setTimeout(() => { label.textContent = "Copy"; },1400); }));
+  document.querySelectorAll(".checkmark").forEach(button => button.addEventListener("click",() => { const done = button.closest("li").classList.toggle("done"); button.setAttribute("aria-pressed",String(done)); }));
+})();
+</script>
+</body>
+</html>

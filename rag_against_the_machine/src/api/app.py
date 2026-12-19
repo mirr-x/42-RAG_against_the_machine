@@ -1,13 +1,25 @@
 """ FastAPI application for the local HTTP API. """
 
-from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from contextlib import asynccontextmanager
 from fastapi.responses import RedirectResponse
+
+from src.config import (
+    BM25_INDEX_FILE,
+    VECTOR_INDEX_FILE,
+    CACHE_DB_FILE
+)
+from src.retrieval.retriever import Retriever
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """ Lifespan context manager for the FastAPI application. """
-    # Perform any startup tasks here
+    retriever = Retriever(
+        bm25_index_file=BM25_INDEX_FILE,
+        vector_index_file=VECTOR_INDEX_FILE,
+        mode=mode_enum,
+        cache_file=CACHE_DB_FILE,
+    )
     yield
     # Perform any shutdown tasks here
 

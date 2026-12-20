@@ -84,6 +84,28 @@ def test_search_returns_sources_and_forwards_options(monkeypatch) -> None:
     }
 
 
+def test_semantic_search_allows_omitted_chunk_type(monkeypatch) -> None:
+    retriever = StubRetriever()
+    monkeypatch.setattr(
+        "src.api.routes.get_retriever",
+        lambda request, mode: retriever,
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/rag/search",
+            json={
+                "query": "reasoning model support",
+                "k": 1,
+                "mode": "semantic",
+            },
+        )
+
+    assert response.status_code == 201
+    assert retriever.query_args is not None
+    assert retriever.query_args["chunk_type"] is None
+
+
 def test_search_rejects_query_shorter_than_retriever_minimum() -> None:
     with TestClient(app) as client:
         response = client.post(
@@ -113,3 +135,16 @@ def test_lifespan_closes_cached_retrievers() -> None:
         app.state.retriever[RagMode.LEXICAL] = retriever
 
     assert retriever.closed
+
+
+def test_search_rejects_malformed_json() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/rag/search",
+            content='{"query":"reasoning model support","k":1,}',
+            headers={"content-type": "application/json"},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "Validation Error"
+    assert response.json()["details"][0]["type"] == "json_invalid"

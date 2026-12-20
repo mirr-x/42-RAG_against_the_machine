@@ -13,6 +13,7 @@ from .schemas import (
     RagMode,
     SearchRequest,
     StudentSearchResults,
+    AnswerRequest,
 )
 
 router = APIRouter(prefix="/rag")
@@ -42,13 +43,19 @@ async def search(payload: SearchRequest, request: Request):
             },
         )
 
-    retriever = get_retriever(request, payload.mode)
-    result = retriever.query(
-        query=payload.query,
-        k=payload.k,
-        data_type=MinimalSource,
-        chunk_type=payload.chunk_type
-    )
+    try:
+        retriever = get_retriever(request, payload.mode)
+        result = retriever.query(
+            query=payload.query,
+            k=payload.k,
+            data_type=MinimalSource,
+            chunk_type=payload.chunk_type,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
     output = StudentSearchResults(
         search_results=[
             MinimalSearchResults(
@@ -63,3 +70,7 @@ async def search(payload: SearchRequest, request: Request):
         content=output.model_dump(),
         status_code=status.HTTP_201_CREATED,
     )
+
+# @router.post('/answer', status_code=status.HTTP_201_CREATED)
+# async def answer(payload: AnswerRequest, request: Request) -> :
+#     

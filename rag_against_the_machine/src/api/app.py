@@ -1,46 +1,80 @@
-""" FastAPI application for the local HTTP API. """
+"""FastAPI application for the local HTTP API."""
 
-from fastapi import FastAPI
 from contextlib import asynccontextmanager
-from fastapi.responses import RedirectResponse
+from threading import Lock
 
-from src.config import (
-    BM25_INDEX_FILE,
-    VECTOR_INDEX_FILE,
-    CACHE_DB_FILE
-)
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, RedirectResponse
+
 from src.retrieval.retriever import Retriever
 
+from .routes import router
+from .schemas import RagMode
+
+
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    """ Lifespan context manager for the FastAPI application. """
-    retriever = Retriever(
-        bm25_index_file=BM25_INDEX_FILE,
-        vector_index_file=VECTOR_INDEX_FILE,
-        mode=mode_enum,
-        cache_file=CACHE_DB_FILE,
-    )
+async def lifespan(application: FastAPI):
+    """Lifespan context manager for the FastAPI application."""
+    retriever: dict[RagMode, Retriever] = {}
+    application.state.retriever = retriever
+    application.state.resource_lock = Lock()
+
     yield
-    # Perform any shutdown tasks here
+
+    for retriev in application.state.retriever.values():
+        retriev.close()
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="RAG Against the Machine",
     description="A local HTTP API for RAG against the machine.",
-    version="0.9.0"
+    version="0.9.0",
 )
+app.include_router(router=router, prefix="/api/v1", tags=["RAG"])
 
-@app.get('/health', description="Health check endpoint.", tags=["system"])
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError,
+):
+    del request
+    error = exc.errors()
+    formatted_errors = [
+        {
+            "field": ".".join(str(loc) for loc in err["loc"] if loc != "body"),
+            "message": err["msg"],
+            "type": err["type"],
+        }
+        for err in error
+    ]
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={
+            "error": "Validation Error",
+            "details": formatted_errors,
+        },
+    )
+
+
+@app.get("/health", description="Health check endpoint.", tags=["system"])
 async def health():
     return {"status": "healthy"}
 
-@app.get("/", description="Redirect to the interactive API documentation.", tags=["system"])
+
+@app.get(
+    "/",
+    description="Redirect to the interactive API documentation.",
+    tags=["system"],
+)
 async def root():
-    return RedirectResponse(url='/docs')
+    return RedirectResponse(url="/docs")
+
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        app=app,
-        host='0.0.0.0',
-        port=8000
-    )
+    # reload on changes to the source code, useful for development
+    uvicorn.run(app="src.api.app:app", host="0.0.0.0", port=8000, reload=True)

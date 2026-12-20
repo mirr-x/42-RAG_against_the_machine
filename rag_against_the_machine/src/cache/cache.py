@@ -12,15 +12,16 @@ TABLE_NAME = 'cache'
 KEY_COLUMN = 'key'
 DATA_COLUMN = 'data'
 
+
 class SqlCache:
-    def __init__(self, db_path: Path | str = CACHE_DB_FILE):
+    def __init__(self, db_path: Path | str = CACHE_DB_FILE) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.conn: sqlite3.Connection
         self._init_db()
 
-    def _init_db(self):
-        """Initialize the SQLite database and create the cache table if it doesn't exist."""
+    def _init_db(self) -> None:
+        """Initialize the SQLite database and cache table."""
         self.conn = sqlite3.connect(self.db_path)
         cursor = self.conn.cursor()
         try:
@@ -114,8 +115,9 @@ class SqlCache:
         cursor = self.conn.cursor()
         try:
             cursor.execute(
-                f"SELECT {DATA_COLUMN} FROM {TABLE_NAME} WHERE {KEY_COLUMN} = ?",
-                (key,)
+                f"SELECT {DATA_COLUMN} FROM {TABLE_NAME} "
+                f"WHERE {KEY_COLUMN} = ?",
+                (key,),
             )
             result = cursor.fetchone()
             if result is None:
@@ -129,7 +131,8 @@ class SqlCache:
         cursor = self.conn.cursor()
         try:
             cursor.execute(
-                f"UPDATE {TABLE_NAME} SET {DATA_COLUMN} = ? WHERE {KEY_COLUMN} = ?",
+                f"UPDATE {TABLE_NAME} SET {DATA_COLUMN} = ? "
+                f"WHERE {KEY_COLUMN} = ?",
                 (
                     json.dumps([
                         chunk.model_dump(mode="json") for chunk in data

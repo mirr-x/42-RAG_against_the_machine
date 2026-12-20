@@ -2,11 +2,13 @@
 
 from contextlib import asynccontextmanager
 from threading import Lock
+from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from src.generation.generation import Generation
 from src.retrieval.retriever import Retriever
 from src.config import BM25_INDEX_FILE, VECTOR_INDEX_FILE, CACHE_DB_FILE
 
@@ -15,10 +17,12 @@ from .schemas import RagMode
 
 
 @asynccontextmanager
-async def lifespan(application: FastAPI):
+async def lifespan(application: FastAPI) -> AsyncIterator:
     """Lifespan context manager for the FastAPI application."""
     retriever: dict[RagMode, Retriever] = {}
+    generation: Generation | None = None
     application.state.retriever = retriever
+    application.state.generation = generation
     application.state.resource_lock = Lock()
 
     yield
@@ -37,7 +41,10 @@ app.include_router(router=router, prefix="/api/v1", tags=["RAG"])
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError
+) -> JSONResponse:
     """Handle validation errors for incoming requests.
 
     Args:
@@ -67,7 +74,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 @app.get("/health", description="Health check endpoint.", tags=["system"])
-async def health():
+async def health() -> dict[str, object]:
     """Return API health and local resource configuration details."""
     return {
         "status": "healthy",
@@ -87,7 +94,8 @@ async def health():
     description="Redirect to the interactive API documentation.",
     tags=["system"],
 )
-async def root():
+async def root() -> RedirectResponse:
+    """ """
     return RedirectResponse(url="/docs")
 
 

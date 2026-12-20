@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from src.retrieval.retriever import Retriever
+from src.config import BM25_INDEX_FILE, VECTOR_INDEX_FILE, CACHE_DB_FILE
 
 from .routes import router
 from .schemas import RagMode
@@ -36,11 +37,16 @@ app.include_router(router=router, prefix="/api/v1", tags=["RAG"])
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(
-    request: Request,
-    exc: RequestValidationError,
-):
-    del request
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Handle validation errors for incoming requests.
+
+    Args:
+        request (Request): incoming request that caused the validation error.
+        exc (RequestValidationError): The validation error exception.
+
+    Returns:
+        JSONResponse: A JSON response containing the validation errors.
+    """
     error = exc.errors()
     formatted_errors = [
         {
@@ -62,7 +68,18 @@ async def validation_exception_handler(
 
 @app.get("/health", description="Health check endpoint.", tags=["system"])
 async def health():
-    return {"status": "healthy"}
+    """Return API health and local resource configuration details."""
+    return {
+        "status": "healthy",
+        "retrieval_modes": [mode.value for mode in RagMode],
+        "indexes": {
+            "bm25": BM25_INDEX_FILE.exists(),
+            "vector": VECTOR_INDEX_FILE.exists(),
+        },
+        "cache_database": {
+            "configured": CACHE_DB_FILE.exists(),
+        },
+    }
 
 
 @app.get(

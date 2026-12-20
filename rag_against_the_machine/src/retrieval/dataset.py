@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import List, Literal
+from typing import Literal
 
 from pydantic import ValidationError
 from tqdm import tqdm
@@ -62,7 +62,7 @@ class DatasetMixin:
                 f"Error loading or validating dataset file: {error}"
             ) from error
 
-        results: List[MinimalSearchResults] = []
+        results: list[MinimalSearchResults] = []
         for question in tqdm(
             rag_dataset.rag_questions,
             desc="Retrieving dataset questions",

@@ -62,6 +62,14 @@ class DatasetMixin:
                 f"Error loading or validating dataset file: {error}"
             ) from error
 
+        effective_chunk_type = chunk_type
+        if effective_chunk_type is None:
+            dataset_name = dataset_path.name.lower()
+            if "docs" in dataset_name:
+                effective_chunk_type = "markdown"
+            elif "code" in dataset_name:
+                effective_chunk_type = "code"
+
         results: list[MinimalSearchResults] = []
         for question in tqdm(
             rag_dataset.rag_questions,
@@ -75,7 +83,7 @@ class DatasetMixin:
                     question.question,
                     k,
                     MinimalSource,
-                    chunk_type,
+                    effective_chunk_type,
                 ),
             ))
         try:

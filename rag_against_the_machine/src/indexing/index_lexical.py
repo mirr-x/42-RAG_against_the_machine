@@ -61,8 +61,24 @@ def build_search_document(chunk: Chunk) -> str:
             chunk.content,
         ]
     elif isinstance(metadata, MarkdownChunk):
+        path = Path(chunk.file_path)
+        filename = path.stem
+        path_parts = " ".join(path.with_suffix("").parts)
+        filename_without_underscore = (
+            filename.replace("_", "") if "_" in filename else ""
+        )
         fields = [
+            path_parts,
+            path_parts,
+            filename,
+            filename,
+            filename,
+            filename_without_underscore,
             f"heading level {metadata.level}",
+            metadata.title,
+            metadata.title,
+            metadata.title,
+            metadata.title,
             metadata.title,
             chunk.content,
         ]
@@ -113,7 +129,7 @@ def build_bm25(
         ]
         bm25_by_type[chunk_type] = bm25_factory(
             tokenized_documents,
-            b=0.3,
+            b=0.75 if chunk_type == "markdown" else 0.3,
             epsilon=0.5,
         )
 
@@ -128,7 +144,7 @@ def build_bm25(
     ]
     bm25_all = bm25_factory(
         unified_documents,
-        b=0.3,
+        b=0.75,
         epsilon=0.5,
     )
 

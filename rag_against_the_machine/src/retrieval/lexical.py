@@ -1,6 +1,7 @@
 """BM25 index loading and lexical retrieval methods."""
 
 import pickle
+from collections import Counter
 from pathlib import Path
 from typing import Literal
 
@@ -139,9 +140,63 @@ class LexicalMixin:
                 split_camel_case=chunk_type == "code",
             )
             chunks = self.chunks_by_type[chunk_type]
-            indices = self._rank_top_k(
-                self.bm25_by_type[chunk_type],
-                tokenized_query,
-                k,
-            )
+            if chunk_type == "markdown":
+                indices = self._pseudo_relevance_feedback(
+                    self.bm25_by_type[chunk_type],
+                    chunks,
+                    tokenized_query,
+                    k,
+                )
+            else:
+                indices = self._rank_top_k(
+                    self.bm25_by_type[chunk_type],
+                    tokenized_query,
+                    k,
+                )
         return [Chunk.model_validate(chunks[index]) for index in indices]
+
+    def _pseudo_relevance_feedback(
+        self,
+        bm25_index: BM25Okapi,
+        chunks: list[Chunk],
+        tokenized_query: list[str],
+        k: int,
+        feedback_count: int = 3,
+        expansion_terms: int = 8,
+    ) -> list[int]:
+        """Expand a Markdown query from its strongest initial BM25 matches."""
+        original_scores = bm25_index.get_scores(tokenized_query)
+        feedback_indices = sorted(
+            range(len(original_scores)),
+            key=lambda index: float(original_scores[index]),
+            reverse=True,
+        )[:feedback_count]
+
+        term_counts: Counter[str] = Counter()
+        query_terms = set(tokenized_query)
+        for index in feedback_indices:
+            chunk_terms = Indexer.tokenize(
+                chunks[index].content,
+                split_camel_case=True,
+            )
+            term_counts.update(set(chunk_terms))
+
+        expanded_terms = [
+            term
+            for term, _ in term_counts.most_common(100)
+            if term not in query_terms and len(term) > 2
+        ][:expansion_terms]
+
+        expanded_scores = bm25_index.get_scores(
+            tokenized_query + expanded_terms
+        )
+        final_scores = {
+            index: float(original_scores[index])
+            + float(expanded_scores[index])
+            for index in range(len(chunks))
+        }
+        return sorted(
+            range(len(chunks)),
+            key=lambda index: final_scores[index],
+            reverse=True,
+        )[:k]

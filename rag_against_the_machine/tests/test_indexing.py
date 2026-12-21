@@ -107,9 +107,18 @@ def test_bm25_document_includes_markdown_heading_and_section(
 
     assert documents == [
         [
+            "source",
+            "source",
+            "source",
+            "source",
+            "source",
             "heading",
             "level",
             "2",
+            "installation",
+            "installation",
+            "installation",
+            "installation",
             "installation",
             "installation",
             "install",

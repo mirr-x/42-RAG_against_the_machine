@@ -166,11 +166,14 @@ class LexicalMixin:
     ) -> list[int]:
         """Expand a Markdown query from its strongest initial BM25 matches."""
         original_scores = bm25_index.get_scores(tokenized_query)
-        feedback_indices = sorted(
-            range(len(original_scores)),
-            key=lambda index: float(original_scores[index]),
-            reverse=True,
-        )[:feedback_count]
+        feedback_indices = [
+            index
+            for index, _ in sorted(
+                enumerate(original_scores),
+                key=lambda item: item[1],
+                reverse=True,
+            )[:feedback_count]
+        ]
 
         term_counts: Counter[str] = Counter()
         query_terms = set(tokenized_query)

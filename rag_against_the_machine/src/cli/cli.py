@@ -27,6 +27,7 @@ from src.models import (
     MinimalSource,
     RagMode,
     StudentSearchResults,
+    StudentSearchResultsAndAnswer,
 )
 from src.retrieval import Retriever
 
@@ -152,7 +153,7 @@ class CLI:
         context: Literal["code", "markdown"] | None = None,
         mode: str = "lexical",
     ) -> None:
-        """Answer a question and print a MinimalAnswer JSON object."""
+        """Answer a question and print StudentSearchResultsAndAnswer JSON."""
         start_time = perf_counter()
         try:
             mode_enum = RagMode(mode)
@@ -181,8 +182,12 @@ class CLI:
                 question=question,
                 retrieved_sources=sources,
             )
+            output = StudentSearchResultsAndAnswer(
+                search_results=[answer],
+                k=k,
+            )
             print(
-                json.dumps(answer.model_dump(), ensure_ascii=False, indent=4)
+                json.dumps(output.model_dump(), ensure_ascii=False, indent=4)
             )
             print(
                 f"Time: {perf_counter() - start_time:.2f} seconds",

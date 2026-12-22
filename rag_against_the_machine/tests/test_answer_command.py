@@ -137,10 +137,16 @@ def test_answer_prints_generated_answer(monkeypatch, capsys) -> None:
 
     captured = capsys.readouterr()
     output = json.loads(captured.out)
-    assert output["question_id"] == "question-1"
-    assert output["question"] == "What does answer return?"
-    assert output["answer"] == "It returns 42."
-    assert output["retrieved_sources"][0]["file_path"] == "vllm/answer.py"
+    assert output["k"] == 1
+    result = output["search_results"][0]
+    assert result["question_id"] == "question-1"
+    assert result["question"] == "What does answer return?"
+    assert result["answer"] == "It returns 42."
+    assert result["retrieved_sources"][0] == {
+        "file_path": "vllm/answer.py",
+        "first_character_index": 0,
+        "last_character_index": 28,
+    }
     assert "Time: 5.38 seconds" in captured.err
     assert query_contexts == [None]
 

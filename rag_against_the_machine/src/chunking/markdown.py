@@ -104,7 +104,11 @@ def _chunk_markdown_file(
                     ),
                 ),
             )
-            start = end
+            if max_chunk_size >= 1000 and end < section_end:
+                overlap = min(200, max_chunk_size // 10)
+                start = max(start + 1, end - overlap)
+            else:
+                start = end
 
     return markdown_chunks
 

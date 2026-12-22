@@ -101,7 +101,9 @@ class CLI:
                 ],
                 k=k,
             )
-            print(json.dumps(output.model_dump(), ensure_ascii=False, indent=4))
+            print(
+                json.dumps(output.model_dump(), ensure_ascii=False, indent=4)
+            )
         finally:
             retriever.close()
 
@@ -168,7 +170,10 @@ class CLI:
         )
         try:
             sources: list[Chunk] = retriever.query(
-                question, k, Chunk, chunk_type=context
+                query=question,
+                k=k,
+                data_type=Chunk,
+                chunk_type=context,
             )
             qwen_llm = LLM(model_name="Qwen/Qwen3-0.6B")
             generation = Generation(llm=qwen_llm)
@@ -176,7 +181,9 @@ class CLI:
                 question=question,
                 retrieved_sources=sources,
             )
-            print(json.dumps(answer.model_dump(), ensure_ascii=False, indent=4))
+            print(
+                json.dumps(answer.model_dump(), ensure_ascii=False, indent=4)
+            )
             print(
                 f"Time: {perf_counter() - start_time:.2f} seconds",
                 file=sys.stderr,

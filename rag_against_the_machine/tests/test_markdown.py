@@ -82,3 +82,16 @@ def test_corpus_writer_rejects_invalid_chunk_size(
             corpus_root=tmp_path,
             max_chunk_size=max_chunk_size,
         ))
+
+
+def test_long_markdown_section_overlaps_chunks() -> None:
+    text = ("A" * 800) + "\n" + ("B" * 800) + "\n" + ("C" * 800)
+
+    chunks = _chunk_markdown_file(text, "docs/large.md", max_chunk_size=1000)
+
+    assert len(chunks) >= 3
+    assert all(len(chunk.content) <= 1000 for chunk in chunks)
+    assert any(
+        first.last_character_index >= second.first_character_index
+        for first, second in zip(chunks, chunks[1:])
+    )

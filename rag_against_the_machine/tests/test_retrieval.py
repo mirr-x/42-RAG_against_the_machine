@@ -492,3 +492,109 @@ def test_query_batch_preserves_ids_and_saves_json(tmp_path: Path) -> None:
     ] == "vllm/one.py"
 
 
+def test_weighted_reciprocal_rank_fusion() -> None:
+    lex_chunk = Chunk(
+        id="lex",
+        content="lexical result",
+        file_path="docs/lex.md",
+        chunk_type="markdown",
+        first_character_index=0,
+        last_character_index=10,
+        metadata=MarkdownChunk(title="Lex", level=1, start_line=1, end_line=1),
+    )
+    sem_chunk = Chunk(
+        id="sem",
+        content="semantic result",
+        file_path="docs/sem.md",
+        chunk_type="markdown",
+        first_character_index=0,
+        last_character_index=10,
+        metadata=MarkdownChunk(title="Sem", level=1, start_line=1, end_line=1),
+    )
+
+    ranked = Retriever._reciprocal_rank_fusion(
+        [[lex_chunk], [sem_chunk]],
+        k=2,
+    )
+
+    assert [chunk.id for chunk in ranked] == ["lex", "sem"]
+
+
+def test_markdown_search_uses_pseudo_relevance_feedback(monkeypatch: pytest.MonkeyPatch) -> None:
+    chunks = [
+        Chunk(
+            id="one",
+            content="OpenAI server reranking API response",
+            file_path="docs/serving/openai.md",
+            chunk_type="markdown",
+            first_character_index=0,
+            last_character_index=35,
+            metadata=MarkdownChunk(title="OpenAI", level=1, start_line=1, end_line=1),
+        ),
+        Chunk(
+            id="two",
+            content="model deployment configuration",
+            file_path="docs/deploy.md",
+            chunk_type="markdown",
+            first_character_index=0,
+            last_character_index=30,
+            metadata=MarkdownChunk(title="Deploy", level=1, start_line=1, end_line=1),
+        ),
+    ]
+    tokenized = [Indexer.tokenize(chunk.content, True) for chunk in chunks]
+    bm25 = BM25Okapi(tokenized)
+    retriever = Retriever.__new__(Retriever)
+    retriever.bm25_all = bm25
+    retriever.chunks_all = chunks
+    retriever.bm25_by_type = {"markdown": bm25}
+    retriever.chunks_by_type = {"markdown": chunks}
+
+    called = False
+    original = retriever._pseudo_relevance_feedback
+
+    def tracked(*args: object, **kwargs: object) -> list[int]:
+        nonlocal called
+        called = True
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(retriever, "_pseudo_relevance_feedback", tracked)
+    results = retriever._lexical_search("reranking API", 1, "markdown")
+
+    assert called is True
+    assert results[0].id == "one"
+
+
+def test_query_batch_infers_docs_and_code_chunk_types(tmp_path: Path) -> None:
+    retriever = Retriever.__new__(Retriever)
+    seen: list[str | None] = []
+
+    def fake_query(
+        query: str,
+        k: int,
+        data_type: object,
+        chunk_type: str | None,
+    ) -> list[MinimalSource]:
+        seen.append(chunk_type)
+        return []
+
+    retriever.query = fake_query  # type: ignore[method-assign]
+
+    for dataset_name, expected in (
+        ("dataset_docs_private.json", "markdown"),
+        ("dataset_code_private.json", "code"),
+    ):
+        dataset_path = tmp_path / dataset_name
+        dataset_path.write_text(
+            json.dumps({
+                "rag_questions": [{"question_id": "q", "question": "alpha"}]
+            }),
+            encoding="utf-8",
+        )
+        retriever.query_batch(
+            dataset_path,
+            tmp_path / "results",
+            k=1,
+        )
+        assert seen[-1] == expected
+
+

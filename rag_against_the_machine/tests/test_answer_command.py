@@ -100,7 +100,7 @@ def test_answer_prints_generated_answer(monkeypatch, capsys) -> None:
 
         def query(
             self,
-            question: str,
+            query: str,
             k: int,
             data_type: type[Chunk],
             chunk_type: str | None = None,

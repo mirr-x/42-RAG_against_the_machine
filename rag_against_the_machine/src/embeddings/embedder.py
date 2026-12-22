@@ -1,6 +1,6 @@
 """Embedding Module for generating sentence embeddings."""
 
-from typing import List, cast
+from typing import cast
 
 from sentence_transformers import SentenceTransformer
 
@@ -13,7 +13,7 @@ class Embedder:
         self.model_name = model_name
         self.model = SentenceTransformer(model_name)
 
-    def embed(self, text: str) -> List[float]:
+    def embed(self, text: str) -> list[float]:
         """Generate an embedding for a single text.
 
         Args:
@@ -24,15 +24,15 @@ class Embedder:
         """
         try:
             embedding = self.model.encode(text, normalize_embeddings=True)
-            return cast(List[float], embedding.tolist())
+            return cast(list[float], embedding.tolist())
         except (TypeError, ValueError, RuntimeError) as exc:
             raise RuntimeError(f"Failed to generate embedding: {exc}") from exc
 
     def embed_many(
         self,
-        texts: List[str],
+        texts: list[str],
         show_progress_bar: bool = False
-    ) -> List[List[float]]:
+    ) -> list[list[float]]:
         """Generate embeddings for multiple texts.
 
         Args:
@@ -50,7 +50,7 @@ class Embedder:
                 normalize_embeddings=True,
                 show_progress_bar=show_progress_bar,
             )
-            return cast(List[List[float]], embeddings.tolist())
+            return cast(list[list[float]], embeddings.tolist())
         except (TypeError, ValueError, RuntimeError) as exc:
             raise RuntimeError(
                 f"Failed to generate embeddings: {exc}"

@@ -155,11 +155,15 @@ class VectorDatabase:
             table = self.db.open_table(table_name)
         except ValueError:
             return []
+
         formatted_hashes = ", ".join(f"'{hash_}'" for hash_ in hashes)
-        results = (
-            table.search()
-            .where(f"chunk_hash IN ({formatted_hashes})")
-            .limit(len(hashes))
-            .to_list()
-        )
+        try:
+            results = (
+                table.search()
+                .where(f"chunk_hash IN ({formatted_hashes})")
+                .limit(len(hashes))
+                .to_list()
+            )
+        except (OSError, RuntimeError, ValueError):
+            return []
         return cast(List[Record], results)

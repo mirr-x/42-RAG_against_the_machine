@@ -32,3 +32,14 @@ jobs:
 
       - name: run tests
         run: uv run pytest
+
+      - name: run linting
+        run: |
+          uv run flake8 . --exclude=.venv,data,tmp,tests
+          uv run mypy . \
+            --warn-return-any \
+            --warn-unused-ignores \
+            --ignore-missing-imports \
+            --disallow-untyped-defs \
+            --check-untyped-defs \
+            --exclude='(^|/)(\.venv|data|tmp|tests)(/|$$)'

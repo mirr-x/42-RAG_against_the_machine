@@ -41,41 +41,22 @@ class Generation:
 
     @staticmethod
     def format_chunks_for_llm_as_xml(chunks: list[Chunk]) -> str:
-        """Format retrieved chunks as XML documents for the language model.
-
-        Args:
-            chunks: The chunks to serialize, including their metadata.
-
-        Returns:
-            A string containing one XML document block per chunk.
-        """
+        """Format retrieved chunks as lean XML documents for the LLM."""
         formatted_blocks = []
 
         for i, chunk in enumerate(chunks, start=1):
             meta = chunk.metadata
-            # Build specific attributes based on the metadata type
-            if isinstance(meta, CodeChunk):
-                header_info = (
-                    f'type="code" file="{chunk.file_path}" '
-                    f'symbol="{meta.name}" kind="{meta.type}" '
-                    f'parent="{meta.parent_context or "None"}" '
-                    f'lines="{meta.start_line}-{meta.end_line}"'
-                )
-            elif isinstance(meta, MarkdownChunk):
-                header_info = (
-                    f'type="markdown" file="{chunk.file_path}" '
-                    f'section="{meta.title}" '
-                    f'lines="{meta.start_line}-{meta.end_line}"'
-                )
-            else:
-                header_info = f'file="{chunk.file_path}"'
+            attrs = [f'id="{i}"', f'file="{chunk.file_path}"']
 
-            # Wrap in XML tags
-            block = (
-                f"<document index=\"{i}\" {header_info}>\n"
-                f"{chunk.content}\n</document>"
+            if isinstance(meta, CodeChunk) and meta.name:
+                attrs.append(f'symbol="{meta.name}"')
+            elif isinstance(meta, MarkdownChunk) and meta.title:
+                attrs.append(f'section="{meta.title}"')
+
+            header = " ".join(attrs)
+            formatted_blocks.append(
+                f"<document {header}>\n{chunk.content}\n</document>"
             )
-            formatted_blocks.append(block)
 
         return "\n\n".join(formatted_blocks)
 
@@ -87,18 +68,9 @@ class Generation:
     ) -> MinimalAnswer:
         """Generate a structured, source-linked answer for one question."""
         selected_sources = list(retrieved_sources)
-        with open('soursssss', 'w') as f:
-            # save contents of selected_sources to file for debugging
-            for source in selected_sources:
-                f.write(f"File: {source.file_path}\n")
-                f.write(f"Content: {source.content}\n")
-                f.write(f"Metadata: {source.metadata}\n\n")
-                f.write("===============================================\n")
         while True:
             contexts = self.format_chunks_for_llm_as_xml(selected_sources)
             prompt = self.llm.build_qwen_prompt(question, contexts)
-            with open("debug_prompt.txt", "w", encoding="utf-8") as f:
-                f.write(prompt)
             prompt_tokens = self.llm.tokenizer.encode(
                 prompt,
                 add_special_tokens=False,
@@ -125,6 +97,7 @@ class Generation:
             return_full_text=False,
             max_new_tokens=MAX_NEW_TOKENS,
             do_sample=False,
+            repetition_penalty=1.1,
         )
         if (
             not isinstance(generated, list)

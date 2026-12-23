@@ -155,23 +155,47 @@ unavailable answer instead of invented source details.
 
 ## Performance Analysis
 
-Measured in the current workspace:
+### Retrieval performance
 
-- Full indexing: 23,872 chunks (22,436 code and 1,436 Markdown).
-- 100 documentation questions: retrieved successfully in the current run.
-- 99 code questions: retrieved successfully in about 8.6 seconds.
-- Unit tests: 57 passing.
-- Flake8 and mypy: passing.
-- Incremental rebuild: second unchanged build reused all 23,872 chunks.
+The system indexed **24,479 chunks** and returned valid source results for
+both evaluation datasets. Retrieval was evaluated at multiple cutoff values:
 
-Official Moulinette Recall@5:
+| Dataset | Questions | Recall@1 | Recall@3 | Recall@5 | Recall@10 |
+|---|---:|---:|---:|---:|---:|
+| Code | 99 | 55.6% | 81.8% | 87.9% | 89.9% |
+| Documentation | 100 | 69.0% | 84.0% | 85.0% | 89.0% |
 
-| Dataset | Recall@5 | Minimum |
+At `k=10`, the retriever identified at least one relevant source for 89.9%
+of code questions and 89.0% of documentation questions.
+
+Both result files were accepted by the evaluation service. Retrieval
+completed 99 code questions in approximately 12 seconds and 100 documentation
+questions in approximately 3 seconds.
+
+| Dataset | Required Recall@5 | Measured Recall@5 | Result |
+|---|---:|---:|---|
+| Code | 50% | 87.9% | Passed |
+| Documentation | 80% | 85.0% | Passed |
+
+### Answer-generation quality
+
+Answer generation was evaluated on a 91-question dataset using the following
+partial-credit scale:
+
+- Correct answer: 1 point
+- Incomplete answer: 0.5 points
+- Incorrect answer: 0 points
+
+| Outcome | Questions | Total points |
 |---|---:|---:|
-| Documentation | 82.0% | 80% |
-| Code | 87.9% | 50% |
+| Correct | 66 | 66.0 |
+| Incomplete | 11 | 5.5 |
+| Incorrect | 14 | 0.0 |
+| **Overall** | **91** | **71.5 / 91 (78.57%)** |
 
-Both result files were accepted as valid.
+Retrieval is the stronger stage of the pipeline. Answer generation is less
+accurate because the local 0.6B model can produce vague, incomplete, or
+unsupported details when multiple relevant sources are provided.
 
 ## Design Decisions
 

@@ -87,9 +87,18 @@ class Generation:
     ) -> MinimalAnswer:
         """Generate a structured, source-linked answer for one question."""
         selected_sources = list(retrieved_sources)
+        # with open('soursssss', 'w') as f:
+        #     # save contents of selected_sources to file for debugging
+        #     for source in selected_sources:
+        #         f.write(f"File: {source.file_path}\n")
+        #         f.write(f"Content: {source.content}\n")
+        #         f.write(f"Metadata: {source.metadata}\n\n")
+        #         f.write(f"======================================================\n")
         while True:
             contexts = self.format_chunks_for_llm_as_xml(selected_sources)
             prompt = self.llm.build_qwen_prompt(question, contexts)
+            # with open("debug_prompt.txt", "w", encoding="utf-8") as f:
+            #     f.write(prompt)
             prompt_tokens = self.llm.tokenizer.encode(
                 prompt,
                 add_special_tokens=False,

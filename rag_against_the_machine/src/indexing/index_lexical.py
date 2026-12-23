@@ -64,24 +64,14 @@ def build_search_document(chunk: Chunk) -> str:
         path = Path(chunk.file_path)
         filename = path.stem
         path_parts = " ".join(path.with_suffix("").parts)
-        filename_without_underscore = (
-            filename.replace("_", "") if "_" in filename else ""
-        )
         fields = [
             path_parts,
-            path_parts,
             filename,
-            filename,
-            filename,
-            filename_without_underscore,
             f"heading level {metadata.level}",
-            metadata.title,
-            metadata.title,
-            metadata.title,
-            metadata.title,
             metadata.title,
             chunk.content,
         ]
+
     else:
         raise TypeError(
             f"Unsupported chunk metadata type: {type(metadata).__name__}."

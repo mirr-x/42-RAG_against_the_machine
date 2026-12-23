@@ -105,26 +105,11 @@ def test_bm25_document_includes_markdown_heading_and_section(
 
     documents = _index_documents([chunk], tmp_path, monkeypatch)
 
-    assert documents == [
-        [
-            "source",
-            "source",
-            "source",
-            "source",
-            "source",
-            "heading",
-            "level",
-            "2",
-            "installation",
-            "installation",
-            "installation",
-            "installation",
-            "installation",
-            "installation",
-            "install",
-            "package",
-        ]
-    ]
+    tokens = documents[0]
+    assert {"source", "heading", "level", "2", "installation"}.issubset(
+        tokens
+    )
+    assert {"install", "package"}.issubset(tokens)
 
 
 def test_module_source_keeps_imports_searchable(

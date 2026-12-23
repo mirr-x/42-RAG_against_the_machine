@@ -37,8 +37,6 @@ SYSTEM_PROMPT: str = (
     "I cannot find the answer in the provided sources."
 )
 
-
-
 MAX_CONTEXT_TOKENS = 8192
 MAX_NEW_TOKENS = 512
 

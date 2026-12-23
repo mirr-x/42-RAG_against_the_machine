@@ -143,10 +143,16 @@ answer:
 		--question "$(QUESTION)" --k $(K) --mode $(MODE) $(if $(strip $(CONTEXT)),--context "$(CONTEXT)",)
 
 run-answer-dataset_code:
-	uv run python -m src answer_dataset --student_search_results_path $(SEARCH_RESULTS_DIR)/dataset_code_public.json --save_directory $(ANSWER_RESULTS_DIR) --k $(K)
+	uv run python -m src answer_dataset \
+		--student_search_results_path $(SEARCH_RESULTS_DIR)/dataset_code_public.json \
+		--save_directory $(ANSWER_RESULTS_DIR) \
+		--k $(K)
 
 run-answer-dataset_docs:
-	uv run python -m src answer_dataset --student_search_results_path $(SEARCH_RESULTS_DIR)/dataset_docs_public.json --save_directory $(ANSWER_RESULTS_DIR) --k $(K)
+	uv run python -m src answer_dataset \
+		--student_search_results_path $(SEARCH_RESULTS_DIR)/dataset_docs_public.json \
+		--save_directory $(ANSWER_RESULTS_DIR) \
+		--k $(K)
 
 run-moulinette: prepare-datasets prepare-moulinette
 	./$(MOULINETTE) evaluate_student_search_results \

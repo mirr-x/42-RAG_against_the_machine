@@ -106,6 +106,7 @@ class Generation:
             return_full_text=False,
             max_new_tokens=MAX_NEW_TOKENS,
             do_sample=False,
+            repetition_penalty=1.1,
         )
         if (
             not isinstance(generated, list)

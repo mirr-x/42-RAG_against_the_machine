@@ -49,7 +49,7 @@ class LLM:
         self.pipeline = pipeline(
             "text-generation",
             model=model_name,
-            device="cpu",
+            device=0,
             dtype="auto",
         )
         self.tokenizer: Any = self.pipeline.tokenizer

@@ -16,9 +16,9 @@ retrieval-augmented generation system for the vLLM codebase.
 
 ## Mandatory Phases
 
-- [Phase 4: Retrieval and Search](tutorials/markdown/mandatory/phase4_Retrieval%20and%20Search_gold_guid.md)
-- [Phase 5: Answer Generation](tutorials/markdown/mandatory/phase5_Answer%20Generation.md)
-- [Phase 6: Evaluation](tutorials/markdown/mandatory/phase6_Evaluation.md)
+- [Phase 4: Retrieval and Search](tutorials/markdown/mandatory/phase4-Retrieval-and-Search.md)
+- [Phase 5: Answer Generation](tutorials/markdown/mandatory/phase5-Answer-Generation.md)
+- [Phase 6: Evaluation](tutorials/markdown/mandatory/phase6-Evaluation.md)
 
 ## Bonus Phases
 
@@ -32,4 +32,4 @@ retrieval-augmented generation system for the vLLM codebase.
 
 ## Project Resources
 
-- [README](../README.md)
+- [Repository README](https://github.com/mirr-x/42-RAG_against_the_machine/blob/main/rag_against_the_machine/README.md)

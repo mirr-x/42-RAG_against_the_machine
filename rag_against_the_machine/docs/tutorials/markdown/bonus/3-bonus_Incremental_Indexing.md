@@ -243,7 +243,7 @@ The CLI must not expose the manifest internals as required user arguments.
 
 ## Step 10: Documentation and README updates
 
-Update [README.md](../README.md) with:
+Update the [repository README](https://github.com/mirr-x/42-RAG_against_the_machine/blob/main/rag_against_the_machine/README.md) with:
 
 - Incremental indexing architecture.
 - The SHA-256 manifest location.

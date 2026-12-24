@@ -1,40 +1,77 @@
-UV := uv
-K := 10
-MAX_CHUNK_SIZE := 2000
+UV ?= uv
+K ?= 10
+MAX_CHUNK_SIZE ?= 2000
 MODE ?= lexical
-MAX_CONTEXT_LENGTH := 2000
+MAX_CONTEXT_LENGTH ?= 2000
 QUERY ?= what is a multimodal model?
-DATASET_DIR := data/datasets
-VLLM_DIR := data/raw/vllm-0.10.1
-SEARCH_RESULTS_DIR := data/output/search_results/UnansweredQuestions
-ANSWER_RESULTS_DIR := data/output/search_results_and_answer/UnansweredQuestions
-UNANSWERED_CODE_DATASET := $(DATASET_DIR)/UnansweredQuestions/dataset_code_public.json
-UNANSWERED_DOCS_DATASET := $(DATASET_DIR)/UnansweredQuestions/dataset_docs_public.json
-MOULINETTE := $(shell if [ -x moulinette ]; then echo moulinette; elif [ -x moulinette-ubuntu ]; then echo moulinette-ubuntu; elif [ -x data/downloads/moulinette-fedora ]; then echo data/downloads/moulinette-fedora; elif [ -x data/downloads/moulinette-ubuntu ]; then echo data/downloads/moulinette-ubuntu; else echo data/downloads/moulinette-fedora; fi)
 
+DATA_DIR ?= data
+DOWNLOAD_DIR ?= $(DATA_DIR)/downloads
+RAW_DATA_DIR ?= $(DATA_DIR)/raw
+DATASET_DIR ?= $(DATA_DIR)/datasets
+SEARCH_RESULTS_DIR ?= $(DATA_DIR)/output/search_results/UnansweredQuestions
+ANSWER_RESULTS_DIR ?= $(DATA_DIR)/output/search_results_and_answer/UnansweredQuestions
+
+CORPUS_DIR ?= $(RAW_DATA_DIR)/vllm-0.10.1
+CORPUS_EXTRACT_DIR ?= $(patsubst %/,%,$(dir $(CORPUS_DIR)))
+CORPUS_ARCHIVE ?= $(DOWNLOAD_DIR)/vllm-0.10.1.zip
+CORPUS_CODE_SUBDIR ?= vllm
+CORPUS_DOCS_SUBDIR ?= docs
+DATASETS_ARCHIVE ?= $(DOWNLOAD_DIR)/datasets_public.zip
+DATASETS_EXTRACT_DIR ?= $(DOWNLOAD_DIR)/datasets_public
+DATASETS_PUBLIC_DIR ?= $(DATASETS_EXTRACT_DIR)/datasets_public/public
+
+MOULINETTE_ARCHIVE ?= $(DOWNLOAD_DIR)/moulinette.zip
+MOULINETTE_FEDORA ?= $(DOWNLOAD_DIR)/moulinette-fedora
+MOULINETTE_UBUNTU ?= $(DOWNLOAD_DIR)/moulinette-ubuntu
+MOULINETTE ?= $(shell \
+	if [ -x ./moulinette ]; then echo ./moulinette; \
+	elif [ -x ./moulinette-ubuntu ]; then echo ./moulinette-ubuntu; \
+	elif [ -x "$(MOULINETTE_FEDORA)" ]; then echo "$(MOULINETTE_FEDORA)"; \
+	elif [ -x "$(MOULINETTE_UBUNTU)" ]; then echo "$(MOULINETTE_UBUNTU)"; \
+	else echo "$(MOULINETTE_FEDORA)"; fi)
 
 help:
-	@echo "Available commands:"
-	@echo "  help"
-	@echo "  install"
-	@echo "  run"
-	@echo "  debug"
-	@echo "  prepare-datasets"
-	@echo "  prepare-vllm"
-	@echo "  index [MODE=hybrid|semantic|lexical]"
-	@echo "  search [MODE=hybrid|semantic|lexical]"
-	@echo "  evaluate"
-	@echo "  run-search_dataset_code"
-	@echo "  run-search_dataset_docs"
-	@echo "  answer [CONTEXT=code|markdown]"
-	@echo "  run-answer-dataset_code"
-	@echo "  run-answer-dataset_docs"
-	@echo "  prepare-moulinette"
-	@echo "  run-moulinette"
-	@echo "  evo"
-	@echo "  test"
-	@echo "  lint"
-	@echo "  clean"
+	@printf '%s\n' \
+		"RAG Against the Machine - Makefile Commands" \
+		"" \
+		"Installation:" \
+		"  Read docs/Installation.md before first setup" \
+		"" \
+		"Setup:" \
+		"  install                  Install project dependencies" \
+		"  prepare-corpus           Prepare the source code and documentation" \
+		"  prepare-datasets         Extract public datasets" \
+		"  prepare-moulinette       Prepare the Moulinette executable" \
+		"" \
+		"RAG Workflow:" \
+		"  index [MODE=...]         Chunk and build the index" \
+		"  search [MODE=...]        Search one question" \
+		"  answer [CONTEXT=...]     Generate one answer" \
+		"  run-search_dataset_code  Search the code dataset" \
+		"  run-search_dataset_docs  Search the documentation dataset" \
+		"  run-answer-dataset_code  Generate code-dataset answers" \
+		"  run-answer-dataset_docs  Generate documentation-dataset answers" \
+		"" \
+		"Evaluation:" \
+		"  evaluate                 Evaluate local search results" \
+		"  run-moulinette [K=...]   Run official Moulinette evaluation" \
+		"  evo                      Prepare and run the complete pipeline" \
+		"" \
+		"Development:" \
+		"  run                      Start the CLI" \
+		"  debug                    Start the CLI in the debugger" \
+		"  test                     Run pytest" \
+		"  lint                     Run flake8 and mypy" \
+		"  clean                    Remove generated caches" \
+		"" \
+		"Common overrides:" \
+		"  MODE=lexical|semantic|hybrid" \
+		"  K=<number>  MAX_CHUNK_SIZE=<number>" \
+		"  CORPUS_DIR=<path>  CORPUS_ARCHIVE=<path>" \
+		"  DATA_DIR=<path>  DATASET_DIR=<path>" \
+		"  DOWNLOAD_DIR=<path>  MOULINETTE=<path>" \
+		""
 
 uv:
 	@command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -49,59 +86,21 @@ debug:
 	uv run python -m pdb src/__main__.py
 
 prepare-datasets:
-	@mkdir -p $(DATASET_DIR)/AnsweredQuestions $(DATASET_DIR)/UnansweredQuestions
-	@set -e; \
-	if [ -f $(DATASET_DIR)/AnsweredQuestions/dataset_code_public.json ] && \
-		[ -f $(DATASET_DIR)/AnsweredQuestions/dataset_docs_public.json ] && \
-		[ -f $(DATASET_DIR)/UnansweredQuestions/dataset_code_public.json ] && \
-		[ -f $(DATASET_DIR)/UnansweredQuestions/dataset_docs_public.json ]; then \
-		echo "Datasets are already prepared"; \
-	else \
-		if [ ! -f data/downloads/datasets_public.zip ]; then \
-			echo "Datasets are incomplete; provide data/downloads/datasets_public.zip." >&2; \
-			exit 1; \
-		fi; \
-		mkdir -p data/downloads/datasets_public; \
-		unzip -oq data/downloads/datasets_public.zip -d data/downloads/datasets_public; \
-		cp data/downloads/datasets_public/datasets_public/public/AnsweredQuestions/*.json $(DATASET_DIR)/AnsweredQuestions/; \
-		cp data/downloads/datasets_public/datasets_public/public/UnansweredQuestions/*.json $(DATASET_DIR)/UnansweredQuestions/; \
-	fi
+	@./scripts/prepare-datasets.sh \
+		"$(DATASETS_ARCHIVE)" "$(DATASETS_EXTRACT_DIR)" \
+		"$(DATASETS_PUBLIC_DIR)" "$(DATASET_DIR)"
 
 prepare-moulinette:
-	@set -e; \
-	if [ -x "$(MOULINETTE)" ]; then \
-		echo "Moulinette is already prepared"; \
-	else \
-		if [ ! -f data/downloads/moulinette.zip ]; then \
-			echo "Moulinette is missing; provide data/downloads/moulinette.zip." >&2; \
-			exit 1; \
-		fi; \
-		unzip -oq data/downloads/moulinette.zip -d data/downloads; \
-		chmod +x data/downloads/moulinette-fedora data/downloads/moulinette-ubuntu; \
-		if [ ! -x "$(MOULINETTE)" ]; then \
-			echo "Moulinette archive did not contain the expected executable." >&2; \
-			exit 1; \
-		fi; \
-	fi
+	@./scripts/prepare-moulinette.sh \
+		"$(MOULINETTE_ARCHIVE)" "$(DOWNLOAD_DIR)" "$(MOULINETTE)" \
+		"$(MOULINETTE_FEDORA)" "$(MOULINETTE_UBUNTU)"
 
-prepare-vllm:
-	@set -e; \
-	if [ -d $(VLLM_DIR)/vllm ] && [ -d $(VLLM_DIR)/docs ]; then \
-		echo "vLLM codebase is already prepared"; \
-	else \
-		if [ ! -f data/downloads/vllm-0.10.1.zip ]; then \
-			echo "vLLM codebase is missing; provide data/downloads/vllm-0.10.1.zip." >&2; \
-			exit 1; \
-		fi; \
-		mkdir -p data/raw; \
-		unzip -oq data/downloads/vllm-0.10.1.zip -d data/raw; \
-		if [ ! -d $(VLLM_DIR)/vllm ] || [ ! -d $(VLLM_DIR)/docs ]; then \
-			echo "vLLM archive did not contain the expected codebase and docs." >&2; \
-			exit 1; \
-		fi; \
-	fi
+prepare-corpus:
+	@./scripts/prepare-corpus.sh \
+		"$(CORPUS_ARCHIVE)" "$(CORPUS_DIR)" "$(CORPUS_EXTRACT_DIR)" \
+		"$(CORPUS_CODE_SUBDIR)" "$(CORPUS_DOCS_SUBDIR)"
 
-index: prepare-vllm
+index: prepare-corpus
 	uv run python -m src index --max_chunk_size $(MAX_CHUNK_SIZE) --mode $(MODE)
 
 search:
@@ -120,7 +119,7 @@ evaluate:
 
 run-search_dataset_code: prepare-datasets
 	uv run python -m src search_dataset \
-		--dataset_path $(UNANSWERED_CODE_DATASET) \
+		--dataset_path $(DATASET_DIR)/UnansweredQuestions/dataset_code_public.json \
 		--k $(K) \
 		--save_directory $(SEARCH_RESULTS_DIR) \
 		--chunk_type code \
@@ -128,7 +127,7 @@ run-search_dataset_code: prepare-datasets
 
 run-search_dataset_docs: prepare-datasets
 	uv run python -m src search_dataset \
-		--dataset_path $(UNANSWERED_DOCS_DATASET) \
+		--dataset_path $(DATASET_DIR)/UnansweredQuestions/dataset_docs_public.json \
 		--k $(K) \
 		--save_directory $(SEARCH_RESULTS_DIR) \
 		--chunk_type markdown \
@@ -155,12 +154,12 @@ run-answer-dataset_docs:
 		--k $(K)
 
 run-moulinette: prepare-datasets prepare-moulinette
-	./$(MOULINETTE) evaluate_student_search_results \
+	$(MOULINETTE) evaluate_student_search_results \
 	$(SEARCH_RESULTS_DIR)/dataset_code_public.json \
 	$(DATASET_DIR)/AnsweredQuestions/dataset_code_public.json \
 	--k $(K) \
 	--max_context_length $(MAX_CONTEXT_LENGTH)
-	./$(MOULINETTE) evaluate_student_search_results \
+	$(MOULINETTE) evaluate_student_search_results \
 	$(SEARCH_RESULTS_DIR)/dataset_docs_public.json \
 	$(DATASET_DIR)/AnsweredQuestions/dataset_docs_public.json \
 	--k $(K) \
@@ -172,8 +171,8 @@ test:
 	uv run pytest
 
 lint:
-	uv run flake8 . --exclude=.venv,data,data/downloads,tests
-	uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs --exclude='(^|/)(\.venv|data|data/downloads|tests)(/|$$)'
+	uv run flake8 . --exclude=.venv,$(DATA_DIR),$(DOWNLOAD_DIR),tests
+	uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs --exclude='(^|/)(\.venv|$(DATA_DIR)|$(DOWNLOAD_DIR)|tests)(/|$$)'
 
 clean:
 	find . -name '__pycache__' -exec rm -rf {} +
@@ -181,4 +180,4 @@ clean:
 	find . -name '.mypy_cache' -exec rm -rf {} +
 
 
-.PHONY: help uv install run debug prepare-datasets prepare-moulinette prepare-vllm index search evaluate run-search_dataset_code run-search_dataset_docs run-answer run-answer-dataset_code run-answer-dataset_docs run-moulinette evo test lint clean
+.PHONY: help uv install run debug prepare-datasets prepare-moulinette prepare-corpus index search evaluate run-search_dataset_code run-search_dataset_docs answer run-answer-dataset_code run-answer-dataset_docs run-moulinette evo test lint clean

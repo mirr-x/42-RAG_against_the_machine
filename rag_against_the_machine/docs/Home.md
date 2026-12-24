@@ -1,7 +1,10 @@
 # RAG Against the Machine
 
+![Rag 42 banner](https://raw.githubusercontent.com/mirr-x/42-CC-1337/refs/heads/main/images/Rag.png)
+
+
 Welcome to the documentation for **RAG Against the Machine**, a local
-retrieval-augmented generation system for the vLLM codebase.
+retrieval-augmented generation system for Python and Markdown source code.
 
 ## Project Status
 
@@ -13,14 +16,15 @@ retrieval-augmented generation system for the vLLM codebase.
 - [Usage](Usage.md)
 - [Architecture](Architecture.md)
 - [Configuration](Configuration.md)
+- [Performance](Performance.md)
 
-## Mandatory Phases
+## Mandatory Tutorials
 
 - [Phase 4: Retrieval and Search](tutorials/markdown/mandatory/phase4-Retrieval-and-Search.md)
 - [Phase 5: Answer Generation](tutorials/markdown/mandatory/phase5-Answer-Generation.md)
 - [Phase 6: Evaluation](tutorials/markdown/mandatory/phase6-Evaluation.md)
 
-## Bonus Phases
+## Bonus Tutorials
 
 - [Bonus 3: Incremental Indexing](tutorials/markdown/bonus/3-bonus_Incremental_Indexing.md)
 - [Bonus 4: Caching](tutorials/markdown/bonus/4-bonus_caching.md)

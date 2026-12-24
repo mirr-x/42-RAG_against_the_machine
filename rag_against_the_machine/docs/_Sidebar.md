@@ -5,7 +5,8 @@
     * [Usage](Usage)
     * [Architecture](Architecture)
     * [Configuration](Configuration)
-  * **Project Phases**
+    * [Performance](Performance)
+  * **Tutorials**
     * [Project Plan](tutorials/markdown/PLAN)
     * **Mandatory**
       * [Phase 4: Retrieval and Search](tutorials/markdown/mandatory/phase4-Retrieval-and-Search)

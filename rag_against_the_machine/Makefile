@@ -10,7 +10,7 @@ SEARCH_RESULTS_DIR := data/output/search_results/UnansweredQuestions
 ANSWER_RESULTS_DIR := data/output/search_results_and_answer/UnansweredQuestions
 UNANSWERED_CODE_DATASET := $(DATASET_DIR)/UnansweredQuestions/dataset_code_public.json
 UNANSWERED_DOCS_DATASET := $(DATASET_DIR)/UnansweredQuestions/dataset_docs_public.json
-MOULINETTE := $(shell if [ -x moulinette ]; then echo moulinette; elif [ -x moulinette-ubuntu ]; then echo moulinette-ubuntu; elif [ -x tmp/moulinette-fedora ]; then echo tmp/moulinette-fedora; elif [ -x tmp/moulinette-ubuntu ]; then echo tmp/moulinette-ubuntu; else echo tmp/moulinette-fedora; fi)
+MOULINETTE := $(shell if [ -x moulinette ]; then echo moulinette; elif [ -x moulinette-ubuntu ]; then echo moulinette-ubuntu; elif [ -x data/downloads/moulinette-fedora ]; then echo data/downloads/moulinette-fedora; elif [ -x data/downloads/moulinette-ubuntu ]; then echo data/downloads/moulinette-ubuntu; else echo data/downloads/moulinette-fedora; fi)
 
 
 help:
@@ -57,14 +57,14 @@ prepare-datasets:
 		[ -f $(DATASET_DIR)/UnansweredQuestions/dataset_docs_public.json ]; then \
 		echo "Datasets are already prepared"; \
 	else \
-		if [ ! -f tmp/datasets_public.zip ]; then \
-			echo "Datasets are incomplete; provide tmp/datasets_public.zip." >&2; \
+		if [ ! -f data/downloads/datasets_public.zip ]; then \
+			echo "Datasets are incomplete; provide data/downloads/datasets_public.zip." >&2; \
 			exit 1; \
 		fi; \
-		mkdir -p tmp/datasets_public; \
-		unzip -oq tmp/datasets_public.zip -d tmp/datasets_public; \
-		cp tmp/datasets_public/datasets_public/public/AnsweredQuestions/*.json $(DATASET_DIR)/AnsweredQuestions/; \
-		cp tmp/datasets_public/datasets_public/public/UnansweredQuestions/*.json $(DATASET_DIR)/UnansweredQuestions/; \
+		mkdir -p data/downloads/datasets_public; \
+		unzip -oq data/downloads/datasets_public.zip -d data/downloads/datasets_public; \
+		cp data/downloads/datasets_public/datasets_public/public/AnsweredQuestions/*.json $(DATASET_DIR)/AnsweredQuestions/; \
+		cp data/downloads/datasets_public/datasets_public/public/UnansweredQuestions/*.json $(DATASET_DIR)/UnansweredQuestions/; \
 	fi
 
 prepare-moulinette:
@@ -72,12 +72,12 @@ prepare-moulinette:
 	if [ -x "$(MOULINETTE)" ]; then \
 		echo "Moulinette is already prepared"; \
 	else \
-		if [ ! -f tmp/moulinette.zip ]; then \
-			echo "Moulinette is missing; provide tmp/moulinette.zip." >&2; \
+		if [ ! -f data/downloads/moulinette.zip ]; then \
+			echo "Moulinette is missing; provide data/downloads/moulinette.zip." >&2; \
 			exit 1; \
 		fi; \
-		unzip -oq tmp/moulinette.zip -d tmp; \
-		chmod +x tmp/moulinette-fedora tmp/moulinette-ubuntu; \
+		unzip -oq data/downloads/moulinette.zip -d data/downloads; \
+		chmod +x data/downloads/moulinette-fedora data/downloads/moulinette-ubuntu; \
 		if [ ! -x "$(MOULINETTE)" ]; then \
 			echo "Moulinette archive did not contain the expected executable." >&2; \
 			exit 1; \
@@ -89,12 +89,12 @@ prepare-vllm:
 	if [ -d $(VLLM_DIR)/vllm ] && [ -d $(VLLM_DIR)/docs ]; then \
 		echo "vLLM codebase is already prepared"; \
 	else \
-		if [ ! -f tmp/vllm-0.10.1.zip ]; then \
-			echo "vLLM codebase is missing; provide tmp/vllm-0.10.1.zip." >&2; \
+		if [ ! -f data/downloads/vllm-0.10.1.zip ]; then \
+			echo "vLLM codebase is missing; provide data/downloads/vllm-0.10.1.zip." >&2; \
 			exit 1; \
 		fi; \
 		mkdir -p data/raw; \
-		unzip -oq tmp/vllm-0.10.1.zip -d data/raw; \
+		unzip -oq data/downloads/vllm-0.10.1.zip -d data/raw; \
 		if [ ! -d $(VLLM_DIR)/vllm ] || [ ! -d $(VLLM_DIR)/docs ]; then \
 			echo "vLLM archive did not contain the expected codebase and docs." >&2; \
 			exit 1; \
@@ -172,8 +172,8 @@ test:
 	uv run pytest
 
 lint:
-	uv run flake8 . --exclude=.venv,data,tmp,tests
-	uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs --exclude='(^|/)(\.venv|data|tmp|tests)(/|$$)'
+	uv run flake8 . --exclude=.venv,data,data/downloads,tests
+	uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs --exclude='(^|/)(\.venv|data|data/downloads|tests)(/|$$)'
 
 clean:
 	find . -name '__pycache__' -exec rm -rf {} +

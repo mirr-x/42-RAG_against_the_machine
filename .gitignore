@@ -11,7 +11,6 @@ __pycache__/
 build/
 develop-eggs/
 dist/
-downloads/
 eggs/
 .eggs/
 lib/
@@ -222,7 +221,6 @@ vllm-0.10.1
 datasets_public
 chunks.jsonl
 bm25.pkl
-data
 
 # Copilot workspace instructions
 # .github/copilot-instructions.md

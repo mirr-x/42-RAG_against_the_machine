@@ -16,7 +16,7 @@ retrieval-augmented generation system for Python and Markdown source code.
 
 ## Tutorials
 
-- [Tutorials](tutorials/markdown/Tutorials.md)
+- [Tutorials](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/Tutorials)
 
 ## Project Resources
 

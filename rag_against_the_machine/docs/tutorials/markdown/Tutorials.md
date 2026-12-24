@@ -2,17 +2,17 @@
 
 ## Project Status
 
-- [Project phases](./PLAN.md)
+- [Project phases](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/PLAN)
 
 ## Mandatory Tutorials
 
-- [Phase 4: Retrieval and Search](tutorials/markdown/mandatory/phase4-Retrieval-and-Search.md)
-- [Phase 5: Answer Generation](markdown/mandatory/phase5-Answer-Generation.md)
-- [Phase 6: Evaluation](mandatory/phase6-Evaluation.md)
+- [Phase 4: Retrieval and Search](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/phase4-Retrieval-and-Search)
+- [Phase 5: Answer Generation](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/phase5-Answer-Generation)
+- [Phase 6: Evaluation](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/phase6-Evaluation)
 
 ## Bonus Tutorials
 
-- [Bonus 3: Incremental Indexing](bonus/3-bonus_Incremental_Indexing.md)
-- [Bonus 4: Caching](bonus/4-bonus_caching.md)
-- [Bonus 5: HTTP API](bonus/5-bonus_http_api.md)
-- [HTTP API Resource Lifecycle](bonus/http_api_resource_lifecycle.md)
+- [Bonus 3: Incremental Indexing](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/3-bonus_Incremental_Indexing)
+- [Bonus 4: Caching](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/4-bonus_caching)
+- [Bonus 5: HTTP API](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/5-bonus_http_api)
+- [HTTP API Resource Lifecycle](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/http_api_resource_lifecycle)

@@ -1,0 +1,23 @@
+name: Publish wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rag_against_the_machine/docs/**'
+      - '.github/workflows/sync-wiki.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publish-wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Publish wiki from docs
+        uses: Andrew-Chen-Wang/github-wiki-action@v5
+        with:
+          path: rag_against_the_machine/docs

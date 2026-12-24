@@ -8,6 +8,6 @@
 - [x] **Phase 4 - Retrieval and Search:** Implement ranking and the `search` and `search_dataset` commands.
 - [x] **Phase 5 - Answer Generation:** Integrate Qwen3-0.6B to generate evidence-based answers.
 - [x] **Phase 6 - Evaluation and Optimization:** Measure Recall@5 and improve retrieval performance.
-- [-] **Phase 7 - Testing and Robustness:** Handle edge cases and validate commands, Makefile, and static checks.
-- [ ] **Phase 8 - Documentation and Defense:** Complete the README, document results, and prepare for peer evaluation.
-- [-] **Phase 9 - Optional Bonuses:** Explore embeddings, hybrid retrieval, caching, incremental indexing, or an HTTP API.
+- [x] **Phase 7 - Testing and Robustness:** Handle edge cases and validate commands, Makefile, and static checks.
+- [x] **Phase 8 - Documentation and Defense:** Complete the README, document results, and prepare for peer evaluation.
+- [x] **Phase 9 - Optional Bonuses:** Explore embeddings, hybrid retrieval, caching, incremental indexing, or an HTTP API.

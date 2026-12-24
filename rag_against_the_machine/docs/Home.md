@@ -7,6 +7,13 @@ retrieval-augmented generation system for the vLLM codebase.
 
 - [Project phases](tutorials/markdown/PLAN.md)
 
+## Getting Started
+
+- [Installation](Installation.md)
+- [Usage](Usage.md)
+- [Architecture](Architecture.md)
+- [Configuration](Configuration.md)
+
 ## Mandatory Phases
 
 - [Phase 4: Retrieval and Search](tutorials/markdown/mandatory/phase4_Retrieval%20and%20Search_gold_guid.md)

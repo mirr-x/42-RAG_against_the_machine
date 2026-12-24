@@ -1,5 +1,7 @@
 # Bonus 4: Add Caching to Retrieval
 
+> [Open the interactive HTML version](https://docs-xi-sooty-39.vercel.app/bonus-4-caching)
+
 This tutorial rebuilds only the Bonus 4 caching changes previously added to this project. It follows the real change order: cache the loaded BM25 index, add persistent query-result storage, connect it to `Retriever`, then test the cache.
 
 The original retrieval code is in `src/retrieval/retrieval.py`; its tests are in `tests/test_retrieval.py`. The new module is `src/retrieval/cache.py`. No indexing, ranking, model, or CLI redesign is part of this tutorial.

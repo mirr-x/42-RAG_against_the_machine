@@ -1,5 +1,7 @@
 # Bonus 5: Add a Local HTTP API
 
+> [Open the beatfull interactive HTML version](https://docs-xi-sooty-39.vercel.app/http_api_bonus-5)
+
 This plan adds a small local HTTP API that exposes the existing retrieval and
 answer-generation pipeline to clients other than the CLI.
 

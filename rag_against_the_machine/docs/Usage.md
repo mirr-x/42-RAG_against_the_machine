@@ -2,6 +2,9 @@
 
 Run commands through the Python module or use the Makefile shortcuts.
 
+For HTTP endpoints and request/response details, see the [HTTP API tutorial
+and reference](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/5-bonus_http_api).
+
 ```bash
 uv run python -m src <command> [options]
 ```

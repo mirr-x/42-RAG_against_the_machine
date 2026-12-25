@@ -6,6 +6,10 @@
     * [Architecture](Architecture.md)
     * [Configuration](Configuration.md)
     * [Performance](Performance.md)
+  * **References**
+    * [HTTP API](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/5-bonus_http_api)
+    * [Caching](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/4-bonus_caching)
+    * [Embeddings and Semantic Search](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/PLAN)
   * **Tutorials**
     * [Tutorials Home](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/Tutorials)
     * [Project Phases](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/PLAN)

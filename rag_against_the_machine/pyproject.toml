@@ -29,6 +29,7 @@ dev = [
     "flake8>=7.3.0",
     "mypy>=2.4.1",
     "pytest>=9.1.1",
+    "zensical>=0.0.67",
 ]
 
 [tool.pytest.ini_options]

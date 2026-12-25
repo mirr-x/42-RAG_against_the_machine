@@ -19,6 +19,9 @@
 
 ## Further Reading
 
+- [HTTP API](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/5-bonus_http_api)
+- [Caching](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/4-bonus_caching)
+- [Embeddings and Semantic Search](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/PLAN)
 - [Information Retrieval](https://app.notion.com/p/Information-Retrieval-IR-3cbe6e3c12ea80c9b7bdf2fa0f51af70)
 - [BM25](https://denim-bosworth-b13.notion.site/09_bm25-3d1e6e3c12ea80349c11cb6d5246f961?source=copy_link)
 - [Retrieval-Augmented Generation](https://denim-bosworth-b13.notion.site/18_RAG-3d1e6e3c12ea802e9a51f4e8b93cfc10?source=copy_link)

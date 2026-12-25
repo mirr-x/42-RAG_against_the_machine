@@ -1,1 +1,1 @@
-RAG Against the Machine [Home](Home) · [Usage](Usage) · [Architecture](Architecture)
+RAG Against the Machine [Home](Home) · [Usage](Usage) · [Architecture](Architecture) · [Zensical Website](https://mirr-x.github.io/42-RAG_against_the_machine/) · [Simple Icons](https://simpleicons.org/)

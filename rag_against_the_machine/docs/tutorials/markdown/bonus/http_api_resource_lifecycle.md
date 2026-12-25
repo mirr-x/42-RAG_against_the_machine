@@ -180,3 +180,9 @@ shutdown section.
 - Qwen is loaded only for answer requests.
 - Each mode reuses one retriever instance.
 - Application shutdown closes all created retrievers.
+# HTTP API Resource Lifecycle
+
+!!! warning "Historical implementation walkthrough"
+    Lifecycle examples may show earlier application state names or routes.
+    The current application uses `app.state.retriever`, a retriever dictionary
+    keyed by `RagMode`, and `app.state.generation`.

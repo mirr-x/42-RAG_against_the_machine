@@ -19,6 +19,9 @@
 
 ## Further Reading
 
+- [Zensical documentation website](https://mirr-x.github.io/42-RAG_against_the_machine/)
+- [Zensical](https://zensical.org/)
+- [Simple Icons](https://simpleicons.org/)
 - [HTTP API](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/5-bonus_http_api)
 - [Caching](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/4-bonus_caching)
 - [Embeddings and Semantic Search](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/PLAN)

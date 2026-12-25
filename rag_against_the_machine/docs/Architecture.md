@@ -2,15 +2,24 @@
 
 ## Pipeline
 
-```text
-vLLM Python and Markdown files
-  -> chunking
-  -> persisted chunks
-  -> lexical, semantic, or hybrid indexing
-  -> top-k retrieval
-  -> source-range resolution
-  -> optional grounded answer generation
-  -> Recall@k evaluation
+```mermaid
+flowchart LR
+  C[Python and Markdown corpus] --> P[Chunkers]
+  P --> J[Persisted chunks]
+  J --> I[Indexing and manifest]
+  I --> B[BM25 indexes]
+  I --> E[Sentence Transformer embeddings]
+  E --> V[LanceDB vector index]
+  Q[Question] --> R[Retriever]
+  B --> R
+  V --> R
+  R --> M[SQLite query cache]
+  R --> S[Ranked source ranges]
+  S --> X[Resolve indexed chunks]
+  X --> K[Trimmed evidence context]
+  K --> L[Qwen3-0.6B]
+  L --> A[Grounded answer]
+  S --> EV[Recall at k or Moulinette]
 ```
 
 ## Source Modules

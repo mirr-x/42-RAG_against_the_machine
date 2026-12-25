@@ -3,8 +3,8 @@
 ![Rag 42 banner](https://raw.githubusercontent.com/mirr-x/42-CC-1337/refs/heads/main/images/Rag.png)
 
 
-Welcome to the documentation for **RAG Against the Machine**, a local
-retrieval-augmented generation system for Python and Markdown source code.
+This page is retained for existing GitHub Wiki links. The primary Zensical
+homepage is [index.md](index.md).
 
 ## Getting Started
 
@@ -17,6 +17,7 @@ retrieval-augmented generation system for Python and Markdown source code.
 ## Tutorials
 
 - [Tutorials](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/Tutorials)
+- [Zensical documentation website](https://mirr-x.github.io/42-RAG_against_the_machine/)
 
 ## Project Resources
 

@@ -1,5 +1,11 @@
 # Bonus 4: Add Caching to Retrieval
 
+!!! warning "Historical implementation walkthrough"
+    This tutorial describes the original bonus implementation and may use
+    paths or module names that have since changed. The current cache
+    implementation is `src/cache/cache.py::SqlCache`, as documented in
+    [Retrieval Caching](../../../reference/caching.md).
+
 > [Open the interactive HTML version](https://docs-xi-sooty-39.vercel.app/bonus-4-caching)
 
 This tutorial rebuilds only the Bonus 4 caching changes previously added to this project. It follows the real change order: cache the loaded BM25 index, add persistent query-result storage, connect it to `Retriever`, then test the cache.

@@ -1,4 +1,8 @@
 * RAG Against the Machine
+  * **Documentation Website**
+    * [Zensical Website](https://mirr-x.github.io/42-RAG_against_the_machine/)
+    * [Zensical Configuration](https://github.com/mirr-x/42-RAG_against_the_machine/blob/main/rag_against_the_machine/zensical.toml)
+    * [Icon Assets](https://github.com/mirr-x/42-RAG_against_the_machine/tree/main/rag_against_the_machine/overrides/.icons/simpleicons)
   * **Project**
     * [Home](Home.md)
     * [Installation](Installation.md)

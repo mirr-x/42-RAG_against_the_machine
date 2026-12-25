@@ -1,5 +1,10 @@
 # Bonus 5: Add a Local HTTP API
 
+!!! warning "Historical implementation walkthrough"
+    This tutorial describes an earlier bonus design. Use
+    [HTTP API Reference](../../../reference/http-api.md) for the current
+    routes, fields, and status codes.
+
 > [Open the beatfull interactive HTML version](https://docs-xi-sooty-39.vercel.app/http_api_bonus-5)
 
 This plan adds a small local HTTP API that exposes the existing retrieval and

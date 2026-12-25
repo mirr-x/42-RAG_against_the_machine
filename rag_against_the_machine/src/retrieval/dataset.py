@@ -65,10 +65,7 @@ class DatasetMixin:
 
         effective_chunk_type = chunk_type
         mode = getattr(self, "mode", None)
-        if (
-            effective_chunk_type is None
-            and mode not in (RagMode.SEMANTIC, RagMode.HYBRID)
-        ):
+        if effective_chunk_type is None and mode != RagMode.SEMANTIC:
             dataset_name = dataset_path.name.lower()
             if "docs" in dataset_name:
                 effective_chunk_type = "markdown"

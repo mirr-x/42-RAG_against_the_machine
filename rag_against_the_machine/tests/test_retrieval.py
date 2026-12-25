@@ -566,6 +566,7 @@ def test_markdown_search_uses_pseudo_relevance_feedback(monkeypatch: pytest.Monk
 
 def test_query_batch_infers_docs_and_code_chunk_types(tmp_path: Path) -> None:
     retriever = Retriever.__new__(Retriever)
+    retriever.mode = RagMode.HYBRID
     seen: list[str | None] = []
 
     def fake_query(

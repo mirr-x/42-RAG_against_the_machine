@@ -14,7 +14,7 @@ fedora=$4
 ubuntu=$5
 
 if [[ -x "$moulinette" ]]; then
-	echo "Moulinette is already prepared"
+	echo "Moulinette has already been prepared."
 	exit 0
 fi
 
@@ -25,6 +25,8 @@ fi
 
 mkdir -p "$download_dir"
 unzip -oq "$archive" -d "$download_dir"
+
+echo "saved moulinette to $download_dir"
 
 if [[ -f "$fedora" ]]; then
 	chmod +x "$fedora"
@@ -37,3 +39,5 @@ if [[ ! -x "$moulinette" ]]; then
 	echo "Moulinette archive did not contain the expected executable." >&2
 	exit 1
 fi
+
+echo "Moulinette has been prepared."

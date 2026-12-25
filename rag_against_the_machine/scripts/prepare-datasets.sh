@@ -20,7 +20,7 @@ if [[ -f "$answered_dir/dataset_code_public.json" &&
       -f "$answered_dir/dataset_docs_public.json" &&
       -f "$unanswered_dir/dataset_code_public.json" &&
       -f "$unanswered_dir/dataset_docs_public.json" ]]; then
-	echo "Datasets are already prepared"
+	echo "Datasets have already been prepared."
 	exit 0
 fi
 
@@ -40,3 +40,4 @@ fi
 
 cp "$public_dir/AnsweredQuestions/"*.json "$answered_dir/"
 cp "$public_dir/UnansweredQuestions/"*.json "$unanswered_dir/"
+echo "Datasets have been prepared."

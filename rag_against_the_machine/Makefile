@@ -179,5 +179,8 @@ clean:
 	find . -name '.pytest_cache' -exec rm -rf {} +
 	find . -name '.mypy_cache' -exec rm -rf {} +
 
+fclean: clean
+	rm -rf $(RAW_DATA_DIR) $(DATASET_DIR) data/cache
+
 
 .PHONY: help uv install run debug prepare-datasets prepare-moulinette prepare-corpus index search evaluate run-search_dataset_code run-search_dataset_docs answer run-answer-dataset_code run-answer-dataset_docs run-moulinette evo test lint clean

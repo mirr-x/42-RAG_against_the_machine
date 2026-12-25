@@ -17,7 +17,6 @@ homepage is [index.md](index.md).
 ## Tutorials
 
 - [Tutorials](https://github.com/mirr-x/42-RAG_against_the_machine/wiki/Tutorials)
-- [Zensical documentation website](https://mirr-x.github.io/42-RAG_against_the_machine/)
 
 ## Project Resources
 

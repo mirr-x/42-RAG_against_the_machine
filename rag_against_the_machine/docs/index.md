@@ -3,6 +3,11 @@
 A local retrieval-augmented generation system for Python and Markdown source
 code.
 
+<figure markdown="1" style="margin: 2rem 0;">
+  ![Code a simple RAG from scratch](images/code_rag_from_swissjpg.jpg){ width="100%" loading="lazy" }
+  <figcaption>RAG Against the Machine build a local retrieval-augmented generation pipeline from source to answer.</figcaption>
+</figure>
+
 ## End-to-end flow
 
 ```mermaid

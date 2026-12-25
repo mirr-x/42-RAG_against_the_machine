@@ -63,6 +63,8 @@ help:
 		"  debug                    Start the CLI in the debugger" \
 		"  test                     Run pytest" \
 		"  lint                     Run flake8 and mypy" \
+		"  docs                     Serve Zensical documentation" \
+		"  docs-build               Build Zensical documentation" \
 		"  clean                    Remove generated caches" \
 		"" \
 		"Common overrides:" \
@@ -173,6 +175,12 @@ test:
 lint:
 	uv run flake8 . --exclude=.venv,$(DATA_DIR),$(DOWNLOAD_DIR),tests
 	uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs --exclude='(^|/)(\.venv|$(DATA_DIR)|$(DOWNLOAD_DIR)|tests)(/|$$)'
+
+docs:
+	uv run zensical serve
+
+docs-build:
+	uv run zensical build --clean --strict
 
 clean:
 	find . -name '__pycache__' -exec rm -rf {} +

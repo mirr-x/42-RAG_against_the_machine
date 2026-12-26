@@ -56,6 +56,8 @@ hide:
   color: var(--md-default-fg-color);
 }
 
+.md-typeset .hero a { text-decoration: none; }
+
 .md-typeset a.hero__btn--primary {
   background: var(--md-default-fg-color);
   border-color: var(--md-default-fg-color);
@@ -187,15 +189,27 @@ hide:
   .md-typeset .hero::before { inset: 0; opacity: .3; }
 }
 
-.md-typeset .hero { min-height: 30rem; }
+.md-typeset .hero {
+  min-height: 100vh;
+  min-height: 100svh;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
 
 .md-typeset .hero::before {
-  inset: 0 0 0 auto;
-  width: 50%;
-  opacity: 1;
-  background: url("images/hero-ship.png") right bottom / contain no-repeat;
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%);
-  mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%);
+  inset: 0 0 auto 30%;
+  height: 30rem;
+  background-image: url("images/hero-ship.png");
+  background-size: 102% auto;
+  background-repeat: no-repeat;
+  background-position: right 0 bottom -188px;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, black 40%, black 60%, transparent 100%),
+    linear-gradient(to bottom, black 96%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, black 40%, black 60%, transparent 100%),
+    linear-gradient(to bottom, black 96%, transparent);
+  mask-composite: intersect;
 }
 
 .md-typeset .hero__title,

@@ -79,7 +79,7 @@ hide:
   border-radius: 6px;
   background: rgba(30, 30, 30, .82);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
-  font-size: .45rem;
+  font-size: .55rem;
 }
 
 .md-typeset .hero__specs dt {
@@ -156,7 +156,20 @@ hide:
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: #0b0c10;
+  background: var(--hero-bg);
+  --hero-bg: #fff;
+  --md-default-fg-color: #17191c;
+  --md-default-fg-color--light: #555b63;
+  --md-default-fg-color--lighter: rgba(23, 25, 28, .4);
+  --md-default-bg-color: #fff;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .hero {
+  --hero-bg: #0b0c10;
+  --md-default-fg-color: #fff;
+  --md-default-fg-color--light: #d8d9df;
+  --md-default-fg-color--lighter: rgba(255, 255, 255, .4);
+  --md-default-bg-color: #0b0c10;
 }
 
 .md-typeset .hero::before {
@@ -178,13 +191,11 @@ hide:
 
 .md-typeset .hero::before {
   inset: 0 0 0 auto;
-  width: 48%;
+  width: 50%;
   opacity: 1;
   background: url("images/hero-ship.png") right bottom / contain no-repeat;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%), linear-gradient(#000 82%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 30%), linear-gradient(#000 82%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%);
+  mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%);
 }
 
 .md-typeset .hero__title,

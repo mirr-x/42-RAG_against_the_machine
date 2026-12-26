@@ -8,6 +8,9 @@ repo_url = "https://github.com/mirr-x/42-RAG_against_the_machine"
 repo_name = "mirr-x/42-RAG_against_the_machine"
 copyright = "Icons from <a href=\"https://simpleicons.org/\">Simple Icons</a>"
 extra_css = ["stylesheets/extra.css"]
+exclude_docs = """
+overrides/
+"""
 
 nav = [
   { "Home" = "index.md" },
@@ -44,7 +47,7 @@ nav = [
 ]
 
 [project.theme]
-custom_dir = "overrides"
+custom_dir = "docs/overrides"
 favicon = "images/favicon.svg"
 language = "en"
 # Geist and Geist Mono are self-hosted in docs/stylesheets/extra.css
@@ -120,7 +123,7 @@ pymdownx.caret = {}
 pymdownx.details = {}
 pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
 pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
-pymdownx.emoji.options.custom_icons = ["overrides/.icons"]
+pymdownx.emoji.options.custom_icons = ["docs/overrides/.icons"]
 pymdownx.highlight.anchor_linenums = true
 pymdownx.highlight.line_spans = "__span"
 pymdownx.highlight.pygments_lang_class = true

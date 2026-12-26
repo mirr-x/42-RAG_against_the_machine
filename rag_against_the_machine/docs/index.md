@@ -5,13 +5,6 @@ hide:
 ---
 
 <style>
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=JetBrains+Mono:wght@600&display=swap");
-
-:root {
-  --md-text-font: "Geist";
-  --md-code-font: "Geist Mono";
-}
-
 .md-sidebar--secondary:not([hidden]) {
   display: none;
 }
@@ -101,7 +94,7 @@ hide:
 .md-typeset .hero__typed {
   display: block;
   min-height: 1.2em;
-  font-family: "JetBrains Mono", monospace;
+  font-family: "Geist Mono", monospace;
   letter-spacing: -0.04em;
   color: #c4633f;
 }
@@ -226,8 +219,7 @@ hide:
 .md-typeset .hero__specs { max-width: 55%; }
 
 @media (max-width: 760px) {
-  .md-typeset .hero { padding-bottom: 16rem; }
-  .md-typeset .hero::before { inset: auto 0 0 0; width: 100%; height: 16rem; opacity: 1; }
+  .md-typeset .hero::before { display: none; }
   .md-typeset .hero__actions,
   .md-typeset .hero__specs { max-width: 100%; }
 }

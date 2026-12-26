@@ -1,0 +1,23 @@
+/* Geist and Geist Mono — the typeface system Vercel uses site-wide.
+   Variable fonts self-hosted under assets/fonts/ (SIL OFL 1.1, see OFL.txt). */
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/Geist-Variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../assets/fonts/GeistMono-Variable.woff2") format("woff2");
+}
+
+:root {
+  --md-text-font: "Geist";
+  --md-code-font: "Geist Mono";
+}

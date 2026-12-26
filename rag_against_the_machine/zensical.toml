@@ -7,6 +7,7 @@ site_dir = "site"
 repo_url = "https://github.com/mirr-x/42-RAG_against_the_machine"
 repo_name = "mirr-x/42-RAG_against_the_machine"
 copyright = "Icons from <a href=\"https://simpleicons.org/\">Simple Icons</a>"
+extra_css = ["stylesheets/extra.css"]
 
 nav = [
   { "Home" = "index.md" },
@@ -46,6 +47,8 @@ nav = [
 custom_dir = "overrides"
 favicon = "images/favicon.svg"
 language = "en"
+# Geist and Geist Mono are self-hosted in docs/stylesheets/extra.css
+font = false
 features = [
   "announce.dismiss",
   # "content.action.edit",
@@ -79,10 +82,6 @@ features = [
 logo = "simpleicons/backblaze"
 repo = "simpleicons/git"
 
-# [project.theme.font]
-# text = "Inter"
-# code = "Jetbrains Mono"
-
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
@@ -102,9 +101,6 @@ toggle.name = "Switch to light mode"
 [[project.extra.social]]
 icon = "simpleicons/github"
 link = "https://github.com/mirr-x/42-RAG_against_the_machine"
-
-[project.extra]
-extra_css = ["stylesheets/extra.css"]
 
 # [[project.extra.social]]
 # icon = "fontawesome/brands/mastodon"

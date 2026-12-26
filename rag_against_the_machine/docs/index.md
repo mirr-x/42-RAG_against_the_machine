@@ -190,16 +190,23 @@ hide:
 }
 
 .md-typeset .hero {
-  min-height: 100vh;
-  min-height: 100svh;
+  min-height: calc(100vh - 5rem);
+  min-height: calc(100svh - 5rem);
   border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+
+@media screen and (min-width: 76.25em) {
+  .md-typeset .hero {
+    min-height: calc(100vh - 7.4rem);
+    min-height: calc(100svh - 7.4rem);
+  }
 }
 
 .md-typeset .hero::before {
   inset: 0 0 auto 30%;
-  height: 30rem;
+  height: 100%;
   background-image: url("images/hero-ship.png");
-  background-size: 102% auto;
+  background-size: 107% auto;
   background-repeat: no-repeat;
   background-position: right 0 bottom -188px;
   -webkit-mask-image:
